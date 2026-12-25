@@ -1,0 +1,6 @@
+fn main() {
+    let r = windows_bindgen::bindgen(["--out", "/tmp/xamlrt.rs", "--no-allow", "--flat", "--implement-none-placeholder"].into_iter().filter(|a| !a.contains("placeholder")).chain(["--filter",
+        "Windows.UI.Xaml.IUIElement", "Windows.UI.Xaml.UIElement", "Windows.UI.Xaml.IDependencyObject", "Windows.UI.Xaml.DependencyObject", "Windows.UI.Xaml.DependencyProperty",
+        "Windows.UI.Xaml.FrameworkElement", "Windows.UI.Xaml.Media.XamlCompositionBrushBase", "Windows.UI.Xaml.Controls.Border", "Windows.UI.Xaml.Controls.Panel", "Windows.UI.Xaml.Controls.Grid", "Windows.UI.Xaml.Media.AcrylicBrush", "Windows.UI.Xaml.Media.SolidColorBrush", "Windows.UI.Xaml.Media.Brush", "Windows.UI.Xaml.CornerRadius", "Windows.UI.Xaml.Thickness", "Windows.UI.Color", "Windows.UI.Xaml.Automation.Peers.AutomationPeer", "Windows.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer", "Windows.Foundation.Rect", "Windows.UI.Xaml.Media.GeneralTransform", "Windows.UI.Xaml.Media.Transform", "Windows.UI.Xaml.Media.ScaleTransform", "Windows.UI.Xaml.Controls.Control", "Windows.UI.Xaml.Controls.TextBlock", "Windows.UI.Xaml.Shapes.Shape", "Windows.UI.Xaml.Visibility", "Windows.UI.Xaml.Media.VisualTreeHelper"]));
+    println!("{r}");
+}

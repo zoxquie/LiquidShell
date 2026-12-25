@@ -1,0 +1,149 @@
+Overview|Visão geral|Resumen|Übersicht|Aperçu|Panoramica|Обзор|概要|개요|概览
+Appearance|Aparência|Apariencia|Darstellung|Apparence|Aspetto|Внешний вид|外観|모양|外观
+Taskbar|Barra de tarefas|Barra de tareas|Taskleiste|Barre des tâches|Barra delle applicazioni|Панель задач|タスクバー|작업 표시줄|任务栏
+Start and menus|Iniciar e menus|Inicio y menús|Start und Menüs|Démarrer et menus|Start e menu|Пуск и меню|スタートとメニュー|시작 및 메뉴|开始和菜单
+Widgets|Widgets|Widgets|Widgets|Widgets|Widget|Виджеты|ウィジェット|위젯|小组件
+Quick search|Pesquisa rápida|Búsqueda rápida|Schnellsuche|Recherche rapide|Ricerca rapida|Быстрый поиск|クイック検索|빠른 검색|快速搜索
+Island and alerts|Ilha e alertas|Isla y avisos|Insel und Hinweise|Îlot et alertes|Isola e avvisi|Остров|アイランドと通知|아일랜드 및 알림|灵动岛和提醒
+Smart home|Casa inteligente|Hogar inteligente|Smart Home|Maison connectée|Casa smart|Умный дом|スマートホーム|스마트 홈|智能家居
+Profiles|Perfis|Perfiles|Profile|Profils|Profili|Профили|プロファイル|프로필|配置
+Performance|Desempenho|Rendimiento|Leistung|Performances|Prestazioni|Производительность|パフォーマンス|성능|性能
+Shortcuts|Atalhos|Atajos|Kurzbefehle|Raccourcis|Scorciatoie|Сочетания|ショートカット|단축키|快捷方式
+General|Geral|General|Allgemein|Général|Generale|Общие|全般|일반|常规
+Diagnostics|Diagnóstico|Diagnóstico|Diagnose|Diagnostic|Diagnostica|Диагностика|診断|진단|诊断
+Search settings|Pesquisar ajustes|Buscar ajustes|Einstellungen suchen|Chercher un réglage|Cerca impostazioni|Поиск настроек|設定を検索|설정 검색|搜索设置
+Search results|Resultados|Resultados|Suchergebnisse|Résultats|Risultati|Результаты|検索結果|검색 결과|搜索结果
+Search|Pesquisar|Buscar|Suchen|Rechercher|Cerca|Поиск|検索|검색|搜索
+Settings|Configurações|Ajustes|Einstellungen|Réglages|Impostazioni|Настройки|設定|설정|设置
+Open Settings|Abrir configurações|Abrir ajustes|Einstellungen öffnen|Ouvrir les réglages|Apri impostazioni|Открыть настройки|設定を開く|설정 열기|打开设置
+Show widgets|Mostrar widgets|Mostrar widgets|Widgets anzeigen|Afficher les widgets|Mostra widget|Показать виджеты|ウィジェットを表示|위젯 표시|显示小组件
+Restore Windows appearance|Restaurar visual do Windows|Restaurar aspecto de Windows|Windows-Aussehen wiederherstellen|Rétablir l'apparence de Windows|Ripristina l'aspetto di Windows|Вернуть вид Windows|Windows の外観に戻す|Windows 모양 복원|恢复 Windows 外观
+Exit|Sair|Salir|Beenden|Quitter|Esci|Выход|終了|종료|退出
+Leave safe mode|Sair do modo seguro|Salir del modo seguro|Abgesicherten Modus verlassen|Quitter le mode sans échec|Esci dalla modalità provvisoria|Выйти из безопасного режима|セーフモードを終了|안전 모드 종료|退出安全模式
+Status|Status|Estado|Status|État|Stato|Состояние|状態|상태|状态
+Quick actions|Ações rápidas|Acciones rápidas|Schnellaktionen|Actions rapides|Azioni rapide|Быстрые действия|クイック操作|빠른 작업|快捷操作
+Limits right now|Limites atuais|Límites actuales|Aktuelle Einschränkungen|Limites actuelles|Limiti attuali|Текущие ограничения|現在の制限|현재 제한|当前限制
+Set up your glass|Configure seu vidro|Configura tu cristal|Glas einrichten|Configurez votre verre|Configura il vetro|Настройка стекла|ガラスの設定|글래스 설정|设置玻璃效果
+Turn on|Ativar|Activar|Einschalten|Activer|Attiva|Включить|オンにする|켜기|开启
+Keep it|Manter|Conservar|Behalten|Garder|Mantieni|Оставить|維持する|유지|保留
+Undo now|Desfazer agora|Deshacer ahora|Jetzt rückgängig|Annuler|Annulla ora|Отменить|元に戻す|지금 취소|立即撤销
+Undo|Desfazer|Deshacer|Rückgängig|Annuler|Annulla|Отменить|元に戻す|실행 취소|撤销
+Customization|Personalização|Personalización|Anpassung|Personnalisation|Personalizzazione|Оформление|カスタマイズ|사용자 지정|自定义
+Profile|Perfil|Perfil|Profil|Profil|Profilo|Профиль|プロファイル|프로필|配置
+Performance mode|Modo de desempenho|Modo de rendimiento|Leistungsmodus|Mode de performance|Modalità prestazioni|Режим работы|パフォーマンスモード|성능 모드|性能模式
+Quality|Qualidade|Calidad|Qualität|Qualité|Qualità|Качество|品質|품질|质量
+Balanced|Equilibrado|Equilibrado|Ausgewogen|Équilibré|Bilanciato|Баланс|バランス|균형|平衡
+Efficiency|Eficiência|Eficiencia|Effizienz|Économie|Efficienza|Экономия|省電力|효율|节能
+Paused|Pausado|En pausa|Pausiert|En pause|In pausa|Пауза|一時停止|일시 중지|已暂停
+Glass taskbar|Barra de tarefas de vidro|Barra de tareas de cristal|Glas-Taskleiste|Barre des tâches en verre|Barra in vetro|Стеклянная панель задач|ガラスのタスクバー|글래스 작업 표시줄|玻璃任务栏
+Glass Start menu|Menu Iniciar de vidro|Menú Inicio de cristal|Glas-Startmenü|Menu Démarrer en verre|Menu Start in vetro|Стеклянный Пуск|ガラスのスタートメニュー|글래스 시작 메뉴|玻璃开始菜单
+Start menu|Menu Iniciar|Menú Inicio|Startmenü|Menu Démarrer|Menu Start|Меню Пуск|スタートメニュー|시작 메뉴|开始菜单
+Pills on the taskbar|Pílulas na barra de tarefas|Píldoras en la barra|Pillen in der Taskleiste|Pastilles dans la barre|Pillole sulla barra|Кнопки на панели задач|タスクバーのピル|작업 표시줄 알약|任务栏胶囊
+Show pills on the taskbar|Mostrar pílulas na barra|Mostrar píldoras en la barra|Pillen in der Taskleiste zeigen|Afficher les pastilles|Mostra le pillole|Показывать кнопки на панели|タスクバーにピルを表示|알약 표시|在任务栏显示胶囊
+On every monitor|Em todos os monitores|En todos los monitores|Auf jedem Monitor|Sur chaque écran|Su ogni monitor|На каждом мониторе|すべてのモニター|모든 모니터|在每台显示器上
+Search pill|Pílula de pesquisa|Píldora de búsqueda|Such-Pille|Pastille de recherche|Pillola di ricerca|Кнопка поиска|検索ピル|검색 알약|搜索胶囊
+Island|Ilha|Isla|Insel|Îlot|Isola|Остров|アイランド|아일랜드|灵动岛
+Show the island|Mostrar a ilha|Mostrar la isla|Insel anzeigen|Afficher l'îlot|Mostra l'isola|Показывать остров|アイランドを表示|아일랜드 표시|显示灵动岛
+Open on hover|Abrir ao passar o mouse|Abrir al pasar el ratón|Beim Zeigen öffnen|Ouvrir au survol|Apri al passaggio|Открывать при наведении|ホバーで開く|가리키면 열기|悬停时打开
+Alerts|Alertas|Avisos|Hinweise|Alertes|Avvisi|Уведомления|通知|알림|提醒
+Start with Windows|Iniciar com o Windows|Iniciar con Windows|Mit Windows starten|Démarrer avec Windows|Avvia con Windows|Запускать с Windows|Windows と同時に起動|Windows와 함께 시작|随 Windows 启动
+Shape|Forma|Forma|Form|Forme|Forma|Форма|形|모양|形状
+Style|Estilo|Estilo|Stil|Style|Stile|Стиль|スタイル|스타일|样式
+Full bar|Barra inteira|Barra completa|Volle Leiste|Barre pleine|Barra intera|Во всю ширину|全幅|전체 막대|完整栏
+Floating bar|Barra flutuante|Barra flotante|Schwebende Leiste|Barre flottante|Barra fluttuante|Плавающая|フローティング|떠 있는 막대|悬浮栏
+Pills|Pílulas|Píldoras|Pillen|Pastilles|Pillole|Кнопки|ピル|알약|胶囊
+Behavior|Comportamento|Comportamiento|Verhalten|Comportement|Comportamento|Поведение|動作|동작|行为
+Icons|Ícones|Iconos|Symbole|Icônes|Icone|Значки|アイコン|아이콘|图标
+Dock effect|Efeito dock|Efecto dock|Dock-Effekt|Effet dock|Effetto dock|Эффект дока|ドック効果|독 효과|程序坞效果
+Hide the taskbar automatically|Ocultar a barra automaticamente|Ocultar la barra automáticamente|Taskleiste automatisch ausblenden|Masquer la barre automatiquement|Nascondi la barra automaticamente|Автоматически скрывать панель|タスクバーを自動的に隠す|작업 표시줄 자동 숨기기|自动隐藏任务栏
+Theme|Tema|Tema|Design|Thème|Tema|Тема|テーマ|테마|主题
+Light or dark|Claro ou escuro|Claro u oscuro|Hell oder dunkel|Clair ou sombre|Chiaro o scuro|Светлая или тёмная|ライトまたはダーク|밝게 또는 어둡게|浅色或深色
+Follow Windows|Seguir o Windows|Seguir a Windows|Wie Windows|Suivre Windows|Segui Windows|Как в Windows|Windows に従う|Windows 따르기|跟随 Windows
+Light|Claro|Claro|Hell|Clair|Chiaro|Светлая|ライト|밝게|浅色
+Dark|Escuro|Oscuro|Dunkel|Sombre|Scuro|Тёмная|ダーク|어둡게|深色
+Accent color|Cor de destaque|Color de énfasis|Akzentfarbe|Couleur d'accent|Colore principale|Цвет акцента|アクセントカラー|강조색|强调色
+Font|Fonte|Fuente|Schriftart|Police|Carattere|Шрифт|フォント|글꼴|字体
+Text size|Tamanho do texto|Tamaño del texto|Textgröße|Taille du texte|Dimensione testo|Размер текста|文字サイズ|텍스트 크기|文字大小
+Material|Material|Material|Material|Matière|Materiale|Материал|素材|재질|材质
+Glass|Vidro|Cristal|Glas|Verre|Vetro|Стекло|ガラス|글래스|玻璃
+Language|Idioma|Idioma|Sprache|Langue|Lingua|Язык|言語|언어|语言
+App language|Idioma do app|Idioma de la app|App-Sprache|Langue de l'application|Lingua dell'app|Язык приложения|アプリの言語|앱 언어|应用语言
+Updates|Atualizações|Actualizaciones|Updates|Mises à jour|Aggiornamenti|Обновления|更新|업데이트|更新
+Your data|Seus dados|Tus datos|Deine Daten|Vos données|I tuoi dati|Ваши данные|データ|내 데이터|你的数据
+About|Sobre|Acerca de|Info|À propos|Informazioni|О программе|バージョン情報|정보|关于
+Open|Abrir|Abrir|Öffnen|Ouvrir|Apri|Открыть|開く|열기|打开
+Restore|Restaurar|Restaurar|Wiederherstellen|Rétablir|Ripristina|Вернуть|復元|복원|恢复
+Reset|Redefinir|Restablecer|Zurücksetzen|Réinitialiser|Azzera|Сбросить|リセット|초기화|重置
+Add|Adicionar|Añadir|Hinzufügen|Ajouter|Aggiungi|Добавить|追加|추가|添加
+Save|Salvar|Guardar|Speichern|Enregistrer|Salva|Сохранить|保存|저장|保存
+Delete|Excluir|Eliminar|Löschen|Supprimer|Elimina|Удалить|削除|삭제|删除
+Cancel|Cancelar|Cancelar|Abbrechen|Annuler|Annulla|Отмена|キャンセル|취소|取消
+Copy|Copiar|Copiar|Kopieren|Copier|Copia|Копировать|コピー|복사|复制
+Clear|Limpar|Borrar|Leeren|Effacer|Cancella|Очистить|消去|지우기|清除
+Send|Enviar|Enviar|Senden|Envoyer|Invia|Отправить|送信|보내기|发送
+Connect|Conectar|Conectar|Verbinden|Connecter|Connetti|Подключить|接続|연결|连接
+Copied|Copiado|Copiado|Kopiert|Copié|Copiato|Скопировано|コピーしました|복사됨|已复制
+Left|Esquerda|Izquierda|Links|Gauche|Sinistra|Слева|左|왼쪽|左
+Right|Direita|Derecha|Rechts|Droite|Destra|Справа|右|오른쪽|右
+Center|Centro|Centro|Mitte|Centre|Centro|По центру|中央|가운데|居中
+Automatic|Automático|Automático|Automatisch|Automatique|Automatico|Авто|自動|자동|自动
+Side|Lado|Lado|Seite|Côté|Lato|Сторона|位置|위치|位置
+Leave as is|Não mudar|No cambiar|Beibehalten|Ne pas changer|Non cambiare|Не менять|変更しない|그대로|保持不变
+No change|Não mudar|Sin cambios|Keine Änderung|Aucun changement|Nessuna modifica|Без изменений|変更なし|변경 없음|不变
+Music|Música|Música|Musik|Musique|Musica|Музыка|ミュージック|음악|音乐
+Volume mixer|Mixer de volume|Mezclador|Lautstärkemixer|Mélangeur|Mixer volume|Микшер|音量ミキサー|볼륨 믹서|音量合成器
+Volume|Volume|Volumen|Lautstärke|Volume|Volume|Громкость|音量|볼륨|音量
+Main volume|Volume principal|Volumen principal|Hauptlautstärke|Volume principal|Volume principale|Общая громкость|メイン音量|주 볼륨|主音量
+Calendar|Calendário|Calendario|Kalender|Calendrier|Calendario|Календарь|カレンダー|캘린더|日历
+Clipboard|Área de transferência|Portapapeles|Zwischenablage|Presse-papiers|Appunti|Буфер обмена|クリップボード|클립보드|剪贴板
+Notes|Notas|Notas|Notizen|Notes|Note|Заметки|メモ|메모|便笺
+System monitor|Monitor do sistema|Monitor del sistema|Systemmonitor|Moniteur système|Monitor di sistema|Монитор системы|システムモニター|시스템 모니터|系统监视器
+System|Sistema|Sistema|System|Système|Sistema|Система|システム|시스템|系统
+Clock and timers|Relógio e timers|Reloj y temporizadores|Uhr und Timer|Horloge et minuteurs|Orologio e timer|Часы и таймеры|時計とタイマー|시계 및 타이머|时钟和计时器
+Batteries|Baterias|Baterías|Akkus|Batteries|Batterie|Батареи|バッテリー|배터리|电池
+Now|Agora|Ahora|Jetzt|Maintenant|Adesso|Сейчас|現在|지금|现在
+Memory|Memória|Memoria|Speicher|Mémoire|Memoria|Память|メモリ|메모리|内存
+Network|Rede|Red|Netzwerk|Réseau|Rete|Сеть|ネットワーク|네트워크|网络
+Disk|Disco|Disco|Datenträger|Disque|Disco|Диск|ディスク|디스크|磁盘
+Lock|Bloquear|Bloquear|Sperren|Verrouiller|Blocca|Блокировка|ロック|잠금|锁定
+Hide taskbar|Ocultar barra|Ocultar barra|Leiste ausblenden|Masquer la barre|Nascondi barra|Скрыть панель|タスクバーを隠す|표시줄 숨기기|隐藏任务栏
+Pause glass|Pausar vidro|Pausar cristal|Glas pausieren|Pause du verre|Pausa vetro|Пауза стекла|ガラスを停止|글래스 중지|暂停玻璃
+5 min timer|Timer de 5 min|5 min|5-Min-Timer|Minuteur 5 min|Timer 5 min|Таймер 5 мин|5分タイマー|5분 타이머|5 分钟计时
+Task Manager|Gerenciador de Tarefas|Administrador de tareas|Task-Manager|Gestionnaire des tâches|Gestione attività|Диспетчер задач|タスクマネージャー|작업 관리자|任务管理器
+5 min|5 min|5 min|5 Min.|5 min|5 min|5 мин|5分|5분|5 分钟
+10 min|10 min|10 min|10 Min.|10 min|10 min|10 мин|10分|10분|10 分钟
+15 min|15 min|15 min|15 Min.|15 min|15 min|15 мин|15分|15분|15 分钟
+20 min|20 min|20 min|20 Min.|20 min|20 min|20 мин|20分|20분|20 分钟
+Lap|Volta|Vuelta|Runde|Tour|Giro|Круг|ラップ|랩|计次
+Time's up|Tempo esgotado|Se acabó el tiempo|Zeit abgelaufen|Temps écoulé|Tempo scaduto|Время вышло|時間です|시간 종료|时间到
+Search apps, files, settings, or type a sum|Pesquise apps, arquivos, ajustes ou faça contas|Busca apps, archivos, ajustes o escribe una cuenta|Apps, Dateien, Einstellungen suchen oder rechnen|Applis, fichiers, réglages ou calcul|Cerca app, file, impostazioni o fai un calcolo|Приложения, файлы, настройки или пример|アプリ、ファイル、設定を検索、または計算|앱, 파일, 설정 검색 또는 계산|搜索应用、文件、设置，或输入算式
+Nothing found.|Nada encontrado.|No se encontró nada.|Nichts gefunden.|Aucun résultat.|Nessun risultato.|Ничего не найдено.|見つかりません。|결과가 없습니다.|未找到结果。
+Things you copy will show up here.|O que você copiar aparece aqui.|Lo que copies aparecerá aquí.|Kopiertes erscheint hier.|Vos copies apparaîtront ici.|Ciò che copi apparirà qui.|Здесь появится скопированное.|コピーした内容がここに表示されます。|복사한 항목이 여기에 표시됩니다.|你复制的内容会显示在这里。
+No notes yet. Press + to write one.|Sem notas. Toque em + para criar.|Aún no hay notas. Pulsa +.|Noch keine Notizen. Drücke +.|Aucune note. Appuyez sur +.|Nessuna nota. Premi +.|Заметок нет. Нажмите +.|メモはありません。+ で作成できます。|메모가 없습니다. +를 누르세요.|还没有便笺。按 + 新建。
+Add a device|Adicionar dispositivo|Añadir dispositivo|Gerät hinzufügen|Ajouter un appareil|Aggiungi dispositivo|Добавить устройство|デバイスを追加|기기 추가|添加设备
+Your devices|Seus dispositivos|Tus dispositivos|Deine Geräte|Vos appareils|I tuoi dispositivi|Ваши устройства|デバイス|내 기기|你的设备
+Automations|Automações|Automatizaciones|Automationen|Automatisations|Automazioni|Автоматизация|オートメーション|자동화|自动化
+When|Quando|Cuando|Wenn|Quand|Quando|Когда|条件|조건|当
+Do|Fazer|Hacer|Dann|Faire|Fai|Сделать|実行|실행|执行
+Brand|Marca|Marca|Marke|Marque|Marca|Марка|ブランド|브랜드|品牌
+Address|Endereço|Dirección|Adresse|Adresse|Indirizzo|Адрес|アドレス|주소|地址
+Charging|Carregando|Cargando|Lädt|En charge|In carica|Заряжается|充電中|충전 중|正在充电
+Files and folders|Arquivos e pastas|Archivos y carpetas|Dateien und Ordner|Fichiers et dossiers|File e cartelle|Файлы и папки|ファイルとフォルダー|파일 및 폴더|文件和文件夹
+Web search|Pesquisa na web|Búsqueda web|Websuche|Recherche web|Ricerca web|Поиск в интернете|ウェブ検索|웹 검색|网页搜索
+Search engine|Buscador|Buscador|Suchmaschine|Moteur de recherche|Motore di ricerca|Поисковик|検索エンジン|검색 엔진|搜索引擎
+24-hour clock|Relógio de 24 horas|Reloj de 24 horas|24-Stunden-Uhr|Format 24 heures|Orologio 24 ore|24-часовой формат|24時間表示|24시간제|24 小时制
+Play a sound|Tocar um som|Reproducir un sonido|Ton abspielen|Jouer un son|Riproduci un suono|Звук|音を鳴らす|소리 재생|播放声音
+Sunday|domingo|domingo|Sonntag|dimanche|domenica|воскресенье|日曜日|일요일|星期日
+Monday|segunda-feira|lunes|Montag|lundi|lunedì|понедельник|月曜日|월요일|星期一
+Tuesday|terça-feira|martes|Dienstag|mardi|martedì|вторник|火曜日|화요일|星期二
+Wednesday|quarta-feira|miércoles|Mittwoch|mercredi|mercoledì|среда|水曜日|수요일|星期三
+Thursday|quinta-feira|jueves|Donnerstag|jeudi|giovedì|четверг|木曜日|목요일|星期四
+Friday|sexta-feira|viernes|Freitag|vendredi|venerdì|пятница|金曜日|금요일|星期五
+Saturday|sábado|sábado|Samstag|samedi|sabato|суббота|土曜日|토요일|星期六
+Sun|dom|do|So|dim|dom|вс|日|일|日
+Mon|seg|lu|Mo|lun|lun|пн|月|월|一
+Tue|ter|ma|Di|mar|mar|вт|火|화|二
+Wed|qua|mi|Mi|mer|mer|ср|水|수|三
+Thu|qui|ju|Do|jeu|gio|чт|木|목|四
+Fri|sex|vi|Fr|ven|ven|пт|金|금|五
+Sat|sáb|sá|Sa|sam|sab|сб|土|토|六

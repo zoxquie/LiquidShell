@@ -1,0 +1,14 @@
+//! Reads new Windows notifications for the island, with Windows' own permission.
+use super::*;
+use std::sync::{mpsc::*, Arc, Mutex};
+use windows::{UI::Notifications::{Management::*, *}, Win32::System::Com::*};
+#[derive(Clone, Default, Debug)] pub struct Toast { pub app: String, pub aumid: String, pub title: String, pub body: String, pub time: i64 }
+#[derive(Default)] pub struct State { pub fresh: Vec<Toast>, pub problem: Option<String>, pub ready: bool }
+pub struct Toasts { pub data: Arc<Mutex<State>>, stop: Sender<()> }
+fn one(n: &UserNotification) -> windows::core::Result<Toast> { let i = n.AppInfo()?; let mut t = Toast { app: i.DisplayInfo()?.DisplayName()?.to_string(), aumid: i.AppUserModelId()?.to_string(), time: crate::util::unix_now(), ..Default::default() }; let b = n.Notification()?.Visual()?.GetBinding(&KnownNotificationBindings::ToastGeneric()?)?; for (k, x) in b.GetTextElements()?.into_iter().enumerate() { let s = x.Text()?.to_string(); if k == 0 { t.title = s; } else { if !t.body.is_empty() { t.body.push('\n'); } t.body += &s; } } Ok(t) }
+impl Toasts { pub fn start(n: Notify) -> Toasts { let data = Arc::new(Mutex::new(State::default())); let (stop, rx) = channel(); let d = data.clone(); std::thread::spawn(move || { unsafe { let _ = CoInitializeEx(None, COINIT_MULTITHREADED); }
+    let fail = |s: String| { if let Ok(mut x) = d.lock() { x.problem = Some(s); x.ready = true; } n.send(D_TOAST); }; let l = match UserNotificationListener::Current() { Ok(l) => l, Err(e) => return fail(format!("Windows doesn't offer notification access here ({:08X}).", e.code().0)) };
+    match l.RequestAccessAsync().and_then(|a| a.join()) { Ok(UserNotificationListenerAccessStatus::Allowed) => {} Ok(_) => return fail("Notification access is off. Turn it on in Windows Settings, Privacy & security, Notifications.".into()), Err(e) => return fail(format!("Windows refused notification access ({:08X}).", e.code().0)) } if let Ok(mut x) = d.lock() { x.ready = true; }
+    // Programs outside the Store can't subscribe to changes, so this looks every 1.5 seconds while the island is on.
+    let mut seen: Option<Vec<u32>> = None; loop { if let Ok(v) = l.GetNotificationsAsync(NotificationKinds::Toast).and_then(|a| a.join()) { let list: Vec<UserNotification> = v.into_iter().collect(); let ids: Vec<u32> = list.iter().filter_map(|n| n.Id().ok()).collect(); if let Some(s) = &seen { let new: Vec<Toast> = list.iter().filter(|n| n.Id().is_ok_and(|i| !s.contains(&i))).filter_map(|n| one(n).ok()).collect(); if !new.is_empty() { if let Ok(mut x) = d.lock() { x.fresh.extend(new); } n.send(D_TOAST); } } seen = Some(ids); } if !matches!(rx.recv_timeout(std::time::Duration::from_millis(1500)), Err(RecvTimeoutError::Timeout)) { break; } } }); Toasts { data, stop } } }
+impl Drop for Toasts { fn drop(&mut self) { let _ = self.stop.send(()); } }

@@ -1,0 +1,4 @@
+- Desktop clock, effects, sound visualizer and wallpaper painter
+- Live previews and new looks for the dock
+- Action ring, window switcher and screen tools
+- Fixes dock flicker

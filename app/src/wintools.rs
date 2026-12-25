@@ -1,0 +1,84 @@
+//! Acting on other programs' windows, through the same public calls any window manager uses.
+use crate::{shell::pid_of, util::*};
+use ls_core::{color::Rgb, desk::{Corner, Frames}};
+use windows::{core::*, Win32::{Foundation::*, Graphics::{Dwm::*, Gdi::*}, System::{Com::StructuredStorage::PropVariantToStringAlloc, Threading::*}, UI::{Input::KeyboardAndMouse::*, Shell::{PropertiesSystem::*, *}, WindowsAndMessaging::*}}};
+
+#[derive(Clone, Debug, PartialEq, Default)] pub struct Task { pub hwnd: isize, pub title: String, pub exe: String, pub aumid: String, pub mon: isize }
+/// Windows that belong on a taskbar, front to back.
+pub fn tasks() -> Vec<Task> {
+    unsafe extern "system" fn each(h: HWND, l: LPARAM) -> BOOL { let v = &mut *(l.0 as *mut Vec<isize>); if is_app(h) { v.push(h.0 as isize); } TRUE }
+    let mut v: Vec<isize> = vec![]; unsafe { let _ = EnumWindows(Some(each), LPARAM(&mut v as *mut _ as isize)); } v.into_iter().map(|h| { let w = HWND(h as _); Task { hwnd: h, title: title(w), exe: crate::widgets::audio::exe_path(pid_of(w)), aumid: aumid(w), mon: unsafe { MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST).0 as isize } } }).collect()
+}
+pub fn class_is(h: isize, c: &str) -> bool { class_name(HWND(h as _)) == c }
+pub fn title(h: HWND) -> String { let mut b = [0u16; 256]; let n = unsafe { GetWindowTextW(h, &mut b) }; String::from_utf16_lossy(&b[..n.max(0) as usize]) }
+pub fn is_app(h: HWND) -> bool { unsafe {
+    if !IsWindowVisible(h).as_bool() || pid_of(h) == std::process::id() { return false; } let ex = GetWindowLongPtrW(h, GWL_EXSTYLE) as u32; if ex & WS_EX_TOOLWINDOW.0 != 0 || ex & WS_EX_NOACTIVATE.0 != 0 && ex & WS_EX_APPWINDOW.0 == 0 { return false; } if GetWindow(h, GW_OWNER).is_ok_and(|o| !o.is_invalid()) && ex & WS_EX_APPWINDOW.0 == 0 { return false; }
+    let mut c = 0u32; let _ = DwmGetWindowAttribute(h, DWMWA_CLOAKED, &mut c as *mut _ as _, 4); c == 0 && GetWindowTextLengthW(h) > 0 && !["Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd"].contains(&class_name(h).as_str()) } }
+fn aumid(h: HWND) -> String { unsafe { (|| -> Result<String> { let s: IPropertyStore = SHGetPropertyStoreForWindow(h)?; let v = s.GetValue(&windows::Win32::Storage::EnhancedStorage::PKEY_AppUserModel_ID)?; Ok(take_pwstr(PropVariantToStringAlloc(&v)?)) })().unwrap_or_default() } }
+/// Does a pinned app id describe this window? Plain desktop programs have ids that end in their file path.
+pub fn same_app(id: &str, t: &Task) -> bool { if id.is_empty() { return false; } if id.eq_ignore_ascii_case(&t.aumid) { return true; } let f = |s: &str| s.rsplit(['\\', '/']).next().unwrap_or("").to_lowercase(); let (a, b) = (f(id), f(&t.exe)); a.ends_with(".exe") && a == b }
+pub fn rect(h: HWND) -> RECT { let mut r = RECT::default(); unsafe { if DwmGetWindowAttribute(h, DWMWA_EXTENDED_FRAME_BOUNDS, &mut r as *mut _ as _, 16).is_err() { r = window_rect(h); } } r }
+pub fn activate(h: HWND) { unsafe { if IsIconic(h).as_bool() { let _ = ShowWindowAsync(h, SW_RESTORE); } let k = |up: bool| INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: VIRTUAL_KEY(0xE8), dwFlags: if up { KEYEVENTF_KEYUP } else { Default::default() }, ..Default::default() } } }; if !SetForegroundWindow(h).as_bool() { SendInput(&[k(false), k(true)], size_of::<INPUT>() as i32); let _ = SetForegroundWindow(h); } } }
+static GAP: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
+/// Space left around arranged windows, in pixels at 100% scale.
+pub fn set_gap(v: f32) { GAP.store(v.round() as i32, std::sync::atomic::Ordering::Relaxed); }
+static BEFORE: std::sync::Mutex<Vec<(isize, RECT, bool)>> = std::sync::Mutex::new(vec![]);
+fn remember(h: HWND) { if let Ok(mut b) = BEFORE.lock() { let r = rect(h); if b.last().is_some_and(|l| l.0 == h.0 as isize && l.1 == r) { return; } b.push((h.0 as isize, r, unsafe { IsZoomed(h).as_bool() })); if b.len() > 60 { b.remove(0); } } }
+fn gapped(h: HWND, a: RECT, r: RECT) -> RECT { let g = (GAP.load(std::sync::atomic::Ordering::Relaxed) as f32 * monitor_scale(unsafe { MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST) })) as i32; let e = |x: i32, y: i32| if (x - y).abs() < 3 { g } else { g / 2 }; RECT { left: r.left + e(r.left, a.left), top: r.top + e(r.top, a.top), right: r.right - e(r.right, a.right), bottom: r.bottom - e(r.bottom, a.bottom) } }
+fn part(a: RECT, (x, y, w, t): (f32, f32, f32, f32)) -> RECT { let (aw, ah) = ((a.right - a.left) as f32, (a.bottom - a.top) as f32); let r = |v: f32, o: i32| o + v.round() as i32; RECT { left: r(x * aw, a.left), top: r(y * ah, a.top), right: r((x + w) * aw, a.left), bottom: r((y + t) * ah, a.top) } }
+/// Puts the visible frame exactly at `r`, allowing for the invisible border.
+fn put(h: HWND, r: RECT) { unsafe { if IsZoomed(h).as_bool() || IsIconic(h).as_bool() { let _ = ShowWindow(h, SW_RESTORE); } let (o, i) = (window_rect(h), rect(h)); let _ = SetWindowPos(h, None, r.left - (i.left - o.left), r.top - (i.top - o.top), (r.right - r.left) + (i.left - o.left) + (o.right - i.right), (r.bottom - r.top) + (i.top - o.top) + (o.bottom - i.bottom), SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS); } }
+fn work(h: HWND) -> RECT { unsafe { monitor_info(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST)).rcWork } }
+pub fn center(h: HWND) { let (a, r) = (work(h), rect(h)); let (w, t) = ((r.right - r.left).min(a.right - a.left), (r.bottom - r.top).min(a.bottom - a.top)); let (x, y) = ((a.left + a.right - w) / 2, (a.top + a.bottom - t) / 2); put(h, RECT { left: x, top: y, right: x + w, bottom: y + t }); }
+fn monitors() -> Vec<isize> { unsafe extern "system" fn each(m: HMONITOR, _: HDC, _: *mut RECT, l: LPARAM) -> BOOL { (*(l.0 as *mut Vec<isize>)).push(m.0 as isize); TRUE } let mut v = vec![]; unsafe { let _ = EnumDisplayMonitors(None, None, Some(each), LPARAM(&mut v as *mut _ as isize)); } v.sort_by_key(|m| { let r = monitor_info(HMONITOR(*m as _)).rcMonitor; (r.left, r.top) }); v }
+pub fn all_monitors() -> Vec<isize> { monitors() }
+fn to_monitor(h: HWND, m: HMONITOR) { unsafe { let max = IsZoomed(h).as_bool(); if max { let _ = ShowWindow(h, SW_RESTORE); } let (a, b, r) = (work(h), monitor_info(m).rcWork, rect(h)); let (aw, ah, bw, bh) = ((a.right - a.left).max(1), (a.bottom - a.top).max(1), b.right - b.left, b.bottom - b.top); let (w, t) = ((r.right - r.left).min(bw), (r.bottom - r.top).min(bh)); let x = (b.left + (r.left - a.left) * bw / aw).clamp(b.left, b.right - w); let y = (b.top + (r.top - a.top) * bh / ah).clamp(b.top, b.bottom - t); put(h, RECT { left: x, top: y, right: x + w, bottom: y + t }); if max { let _ = ShowWindowAsync(h, SW_MAXIMIZE); } } }
+pub fn is_top(h: HWND) -> bool { unsafe { GetWindowLongPtrW(h, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST.0 != 0 } }
+/// Changes how see-through a window is, in steps. None when the program draws itself in a way that rules this out.
+pub fn fade(h: HWND, by: i32) -> Option<u8> { unsafe { let ex = GetWindowLongPtrW(h, GWL_EXSTYLE); let mut a = 255u8; let mut f = LAYERED_WINDOW_ATTRIBUTES_FLAGS(0); if ex as u32 & WS_EX_LAYERED.0 == 0 { if by > 0 { return Some(255); } SetWindowLongPtrW(h, GWL_EXSTYLE, ex | WS_EX_LAYERED.0 as isize); } else if GetLayeredWindowAttributes(h, None, Some(&mut a), Some(&mut f)).is_err() { return None; } if f.0 & LWA_ALPHA.0 == 0 { a = 255; } let n = (a as i32 + by).clamp(60, 255) as u8; SetLayeredWindowAttributes(h, COLORREF(0), n, LWA_ALPHA).ok()?; if n == 255 { SetWindowLongPtrW(h, GWL_EXSTYLE, GetWindowLongPtrW(h, GWL_EXSTYLE) & !(WS_EX_LAYERED.0 as isize)); } Some(n) } }
+/// Runs a window action. Returns a short message when there is something worth saying.
+pub fn run(id: &str, h: HWND) -> Option<String> {
+    unsafe {
+        if h.is_invalid() || !IsWindow(Some(h)).as_bool() || !is_app(h) { return Some("No window to act on".into()); } let a = work(h); let (aw, ah) = ((a.right - a.left) as f32, (a.bottom - a.top) as f32);
+        if let Some(p) = ls_core::action::place(id) { remember(h); put(h, gapped(h, a, part(a, p))); return None; } if ["center", "wide", "tall", "nextmon", "almost"].contains(&id) { remember(h); }
+        match id { "top" => { let on = !is_top(h); let _ = SetWindowPos(h, Some(if on { HWND_TOPMOST } else { HWND_NOTOPMOST }), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); return Some(if on { "Stays on top" } else { "No longer on top" }.into()); }
+            "center" => center(h), "minimize" => { let _ = ShowWindowAsync(h, SW_MINIMIZE); } "maximize" => { let _ = ShowWindowAsync(h, if IsZoomed(h).as_bool() { SW_RESTORE } else { SW_MAXIMIZE }); } "close" => { let _ = PostMessageW(Some(h), WM_CLOSE, WPARAM(0), LPARAM(0)); }
+            "kill" => { let p = pid_of(h); if crate::shell::trays().iter().any(|t| pid_of(*t) == p) { return Some("Explorer can't be closed this way".into()); } if let Ok(q) = OpenProcess(PROCESS_TERMINATE, false, p) { let ok = TerminateProcess(q, 1).is_ok(); let _ = CloseHandle(q); if ok { return Some("App closed".into()); } } return Some("Windows didn't allow closing that app".into()); }
+            "cycle" => { let l = tasks(); if let Some(me) = l.iter().find(|t| t.hwnd == h.0 as isize) { if let Some(n) = l.iter().rev().find(|t| t.exe == me.exe && t.hwnd != me.hwnd) { activate(HWND(n.hwnd as _)); } else { return Some("Only one window open".into()); } } }
+            "nextmon" => { let m = monitors(); let c = MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST).0 as isize; if m.len() < 2 { return Some("Only one monitor found".into()); } let i = m.iter().position(|x| *x == c).unwrap_or(0); to_monitor(h, HMONITOR(m[(i + 1) % m.len()] as _)); }
+            "others" => for t in tasks() { if t.hwnd != h.0 as isize { let _ = ShowWindowAsync(HWND(t.hwnd as _), SW_MINIMIZE); } }, "gather" => { let m = MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST); for t in tasks() { if t.mon != m.0 as isize && !IsIconic(HWND(t.hwnd as _)).as_bool() { to_monitor(HWND(t.hwnd as _), m); } } }
+            "solid" | "clear" => return Some(match fade(h, if id == "solid" { 25 } else { -25 }) { Some(n) => format!("{}% solid", n as u32 * 100 / 255), None => "This window can't be made see-through".into() }),
+            "almost" => { let (mx, my) = ((aw * 0.04) as i32, (ah * 0.04) as i32); put(h, RECT { left: a.left + mx, top: a.top + my, right: a.right - mx, bottom: a.bottom - my }); }
+            "goback" => { let l = BEFORE.lock().ok().and_then(|mut b| { while let Some(x) = b.pop() { if IsWindow(Some(HWND(x.0 as _))).as_bool() { return Some(x); } } None }); match l { Some((w, r, max)) => { let w = HWND(w as _); put(w, r); if max { let _ = ShowWindowAsync(w, SW_MAXIMIZE); } } None => return Some("Nothing to undo".into()) } }
+            "reopen" => { let mut n = 0; for t in tasks().iter().rev() { if IsIconic(HWND(t.hwnd as _)).as_bool() { let _ = ShowWindowAsync(HWND(t.hwnd as _), SW_RESTORE); n += 1; } } if n == 0 { return Some("No window is minimized".into()); } }
+            "grid" | "cascade" => { let m = MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST).0 as isize; let l: Vec<HWND> = tasks().iter().filter(|t| t.mon == m && !IsIconic(HWND(t.hwnd as _)).as_bool()).map(|t| HWND(t.hwnd as _)).collect(); if id == "grid" { for (w, p) in l.iter().zip(ls_core::extra::tiles(l.len(), aw / ah.max(1.))) { remember(*w); put(*w, gapped(*w, a, part(a, p))); } } else { let s = monitor_scale(HMONITOR(m as _)); let k = (34. * s) as i32; let n = l.len() as i32; let (cw, ch) = ((aw * 0.62) as i32, (ah * 0.68) as i32); for (i, w) in l.iter().rev().enumerate() { remember(*w); let o = (i as i32).min(9) * k; let x = a.left + ((aw as i32 - cw - (n - 1).min(9) * k) / 2).max(8) + o; let y = a.top + ((ah as i32 - ch - (n - 1).min(9) * k) / 2).max(8) + o; put(*w, RECT { left: x, top: y, right: x + cw, bottom: y + ch }); let _ = SetWindowPos(*w, Some(HWND_TOP), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS); } } }
+            "wide" => { let r = rect(h); put(h, RECT { left: a.left, right: a.right, ..r }); } "tall" => { let r = rect(h); put(h, RECT { top: a.top, bottom: a.bottom, ..r }); } _ => return None }
+        None
+    }
+}
+
+// ---- frames ----------------------------------------------------------------------------
+fn attr(h: HWND, k: DWMWINDOWATTRIBUTE, v: u32) { unsafe { let _ = DwmSetWindowAttribute(h, k, &v as *const _ as _, 4); } }
+fn cref(c: Rgb) -> u32 { c.0 as u32 | (c.1 as u32) << 8 | (c.2 as u32) << 16 }
+/// Colors one window's outline and corners. Windows forgets all of this when the window closes.
+pub fn frame(h: HWND, f: &Frames, accent: Rgb, active: bool, on: bool) {
+    let top = on && f.pin_border && is_top(h); let c = if on && f.border && active { cref(if f.accent { accent } else { f.color }) } else if top { cref(Rgb(255, 190, 70)) } else if on && f.quiet { 0xFFFFFFFE } else { 0xFFFFFFFF }; attr(h, DWMWA_BORDER_COLOR, c);
+    attr(h, DWMWA_WINDOW_CORNER_PREFERENCE, if !on { 0 } else { match f.corner { Corner::Windows => 0, Corner::Square => 1, Corner::Round => 2, Corner::Small => 3 } });
+}
+pub fn frames(f: &Frames, accent: Rgb, on: bool) { unsafe { let fg = GetForegroundWindow(); for t in tasks() { let h = HWND(t.hwnd as _); frame(h, f, accent, h == fg, on); } } }
+
+// ---- sound devices ---------------------------------------------------------------------
+/// The interface Windows' own sound page uses to change the default device. It isn't documented, so failure is handled.
+#[interface("f8679f50-850a-41cf-9c72-430f290290c8")] unsafe trait IPolicyConfig: IUnknown { unsafe fn a(&self) -> HRESULT; unsafe fn b(&self) -> HRESULT; unsafe fn c(&self) -> HRESULT; unsafe fn d(&self) -> HRESULT; unsafe fn e(&self) -> HRESULT; unsafe fn f(&self) -> HRESULT; unsafe fn g(&self) -> HRESULT; unsafe fn h(&self) -> HRESULT; unsafe fn i(&self) -> HRESULT; unsafe fn j(&self) -> HRESULT; unsafe fn SetDefaultEndpoint(&self, id: PCWSTR, role: i32) -> HRESULT; }
+pub fn next_output(step: i32) -> std::result::Result<String, String> { unsafe {
+    use windows::Win32::{Devices::FunctionDiscovery::PKEY_Device_FriendlyName, Media::Audio::*, System::Com::*}; (|| -> Result<String> { let e: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?; let l = e.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE)?; let n = l.GetCount()? as i32; if n < 2 { return Err(Error::new(E_FAIL, "Only one sound device is connected")); } let cur = take_pwstr(e.GetDefaultAudioEndpoint(eRender, eConsole)?.GetId()?); let mut at = 0; for i in 0..n { if take_pwstr(l.Item(i as u32)?.GetId()?) == cur { at = i; } }
+        let d = l.Item((at + step).rem_euclid(n) as u32)?; let id = wide(&take_pwstr(d.GetId()?)); let p: IPolicyConfig = CoCreateInstance(&GUID::from_u128(0x870af99c_171d_4f9e_af0d_e63df40c2bc9), None, CLSCTX_ALL)?; for r in 0..3 { p.SetDefaultEndpoint(PCWSTR(id.as_ptr()), r).ok()?; } let v = d.OpenPropertyStore(STGM_READ)?.GetValue(&PKEY_Device_FriendlyName)?; Ok(take_pwstr(PropVariantToStringAlloc(&v)?)) })().map_err(|e| { let m = e.message(); if m.is_empty() { format!("{e}") } else { m } }) } }
+pub fn toggle_mic() -> std::result::Result<bool, String> { unsafe { use windows::Win32::{Media::Audio::{Endpoints::*, *}, System::Com::*}; (|| -> Result<bool> { let e: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?; let v: IAudioEndpointVolume = e.GetDefaultAudioEndpoint(eCapture, eConsole)?.Activate(CLSCTX_ALL, None)?; let m = !v.GetMute()?.as_bool(); v.SetMute(m, std::ptr::null())?; Ok(m) })().map_err(|_| "No microphone found".into()) } }
+
+// ---- taskbar button under the pointer -----------------------------------------------------
+/// Closes the app whose taskbar button is at `p`. Runs on its own thread because it asks Explorer.
+pub fn close_at(p: POINT) { std::thread::spawn(move || unsafe {
+    use windows::Win32::{System::Com::*, UI::Accessibility::*}; let _ = CoInitializeEx(None, COINIT_MULTITHREADED); let id = (|| -> Result<String> { let a: IUIAutomation = CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER)?; let w = a.ControlViewWalker()?; let mut e = a.ElementFromPoint(p)?; for _ in 0..5 { let i = e.CurrentAutomationId()?.to_string(); if i.starts_with("Appid: ") { return Ok(i[7..].to_string()); } e = w.GetParentElement(&e)?; } Ok(String::new()) })().unwrap_or_default();
+    if id.is_empty() { return; } let l: Vec<Task> = tasks().into_iter().filter(|t| same_app(&id, t)).collect(); // One click, one window: the one used last.
+    if let Some(t) = l.first() { let _ = PostMessageW(Some(HWND(t.hwnd as _)), WM_CLOSE, WPARAM(0), LPARAM(0)); } }); }
+#[cfg(test)] mod t { use super::*; #[test] fn matches_apps() { let t = Task { exe: "C:\\Program Files\\Notepad++\\notepad++.exe".into(), aumid: "".into(), ..Default::default() }; assert!(same_app("{6D809377-6AF0-444B-8957-A3773F02200E}\\Notepad++\\notepad++.exe", &t)); assert!(!same_app("Microsoft.Paint_8wekyb3d8bbwe!App", &t)); assert!(!same_app("", &t)); } }

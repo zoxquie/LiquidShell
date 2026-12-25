@@ -1,0 +1,41 @@
+//! Glass pills on the taskbar itself. Tap one and its card flows out of it.
+use crate::{app::*, gfx::*, shell, ui::{access::Role, *}, util::*, widgets::media};
+use ls_core::{calendar, config::*, material::*};
+use windows::Win32::Foundation::RECT;
+
+/// Free stretches of the bar, left to right, in screen pixels.
+pub fn gaps(bar: RECT, buttons: &[(i32, i32)], join: i32) -> Vec<(i32, i32)> { let mut v = vec![]; let mut x = bar.left; for (a, b) in shell::cluster(buttons.to_vec(), join) { if a - x > 60 { v.push((x, a)); } x = x.max(b); } if bar.right - x > 60 { v.push((x, bar.right)); } v }
+/// Picks where the pills go: (left edge, width available, grows from the right).
+pub fn spot(g: &[(i32, i32)], want: i32, side: Side, pad: i32) -> Option<(i32, i32, bool)> {
+    let room = |g: &(i32, i32)| g.1 - g.0 - pad * 2; let i = match side { Side::Left => g.iter().position(|x| room(x) > 90), Side::Right => g.iter().rposition(|x| room(x) > 90), Side::Auto => g.iter().position(|x| room(x) >= want).or_else(|| (0..g.len()).filter(|i| room(&g[*i]) > 90).max_by_key(|i| room(&g[*i]))) }?;
+    let r = room(&g[i]); let w = want.min(r); let right = side == Side::Right || (side == Side::Auto && i > 0 && i + 1 == g.len()); Some((if right { g[i].1 - pad - w } else { g[i].0 + pad }, r, right))
+}
+fn rows(a: &App) -> Vec<WidgetKind> { a.cfg.strip.pills.iter().copied().filter(|k| a.cfg.widgets.get(*k).enabled).collect() }
+/// Draws the pills and returns the width they want.
+pub fn draw(ui: &mut Ui, a: &mut App, win: R, room: f32) -> (f32, f32) {
+    let glass = a.cfg.profile().taskbar.layout.shape == Shape::Pills || !a.cfg.profile().taskbar.enabled; let look = a.look(); let mut mat = look.effective(Surface::Taskbar, a.quality, a.dark); mat.s(P::ShadowOpacity, 0.); mat.s(P::Radius, 40.); let body = a.body(); let h = win.h; let y = win.y; let gap = 6.; let mut x = win.x;
+    let mut pill = |ui: &mut Ui, x: &mut f32, id: u64, w: f32, name: &str, open: bool| -> Option<(R, Resp)> { if *x + w > win.x + room + 0.5 { return None; } let r = R::new(*x, y, w, h); *x += w + gap; if glass { ui.glass(r, mat.clone(), body, Bg::Window); } let o = ui.act(id, r, name, Role::Button); let l = if o.held { ui.mat.n(P::Pressed) } else if o.hover || open { ui.mat.n(P::Hover) } else { 0. }; let v = ui.anim(id ^ 0x77, l); if v > 0.01 || !glass { let c = fade(ui.c.text, 0.05 + v * 0.3); ui.fill(r, h / 2., c); let e = fade(ui.c.text, 0.1 + v * 0.45); ui.cmds.push(Cmd::GradStroke(r, h / 2., 1., e, fade(e, 0.25))); } ui.ring(id, r, h / 2.); Some((r, o)) };
+    let (t, s) = (ui.c.text, ui.c.sub); let ic = |r: &R| R::new(r.x + 11., r.y + (r.h - 17.) / 2., 17., 17.); let mut hit = None;
+    if a.cfg.strip.search { if let Some((r, o)) = pill(ui, &mut x, 3001, 39., "Quick search", a.shown(Kind::Search)) { ui.icon("search", ic(&r), t); if o.clicked { a.act(Act::Search); } } }
+    for k in rows(a) {
+        let id = 3010 + k as u64 * 8; let open = a.shown(Kind::Fly) && a.fly == k; let n = k.label();
+        let r = match k {
+            WidgetKind::Media => { let st = a.media.as_ref().and_then(|m| m.data.lock().ok().map(|d| d.clone())).unwrap_or_default(); let Some(i) = st.tracks.iter().position(|t| t.playing).or(if st.tracks.is_empty() { None } else { Some(0) }) else { continue }; let tr = &st.tracks[i]; let tw = ui.text_w(&tr.title, 12., 600).min(150.); let w = 78. + tw; let Some((r, o)) = pill(ui, &mut x, id, w, &format!("Music: {}", tr.title), open) else { break };
+                let art = R::new(r.x + 6., r.y + (h - 24.) / 2., 24., 24.); if !a.load_art(ui, tr) { let c = ui.c.ctl; ui.fill(art, 7., c); ui.icon("music", art.inset(5.), s); } else { ui.cmds.push(Cmd::Img(tr.art_key, art, 7., 1.)); } ui.text(R::new(art.r() + 8., r.y, tw + 2., h), &tr.title, 12., 600, t, 0);
+                let b = R::new(r.r() - 34., r.y + (h - 26.) / 2., 26., 26.); if ui.icon_btn(id + 1, b, if tr.playing { "pause" } else { "play" }, if tr.playing { "Pause" } else { "Play" }) { if let Some(m) = &a.media { m.send(media::Cmd::Toggle(i)); } None } else if o.clicked && !b.has(ui.st.mouse.0, ui.st.mouse.1) { a.ps.media = i; Some(r) } else { None } }
+            WidgetKind::Calendar => { let (_, m, d) = calendar::civil(a.today()); let l = ls_core::lang::day(a.cfg.extras.language, m as u32, d as u32); let w = 40. + ui.text_w(&l, 12., 600); let Some((r, o)) = pill(ui, &mut x, id, w, n, open) else { break }; ui.icon("calendar", ic(&r), t); ui.text(R::new(r.x + 33., r.y, w, h), &l, 12., 600, t, 0); o.clicked.then_some(r) }
+            WidgetKind::System => { let d = a.sys.as_ref().and_then(|m| m.data.lock().ok().map(|d| d.0.clone())).unwrap_or_default(); let Some((r, o)) = pill(ui, &mut x, id, 112., n, open) else { break }; ui.icon("pulse", ic(&r), t); for (i, (l, v)) in [("CPU", d.cpu), ("RAM", d.mem)].into_iter().enumerate() { let q = r.y + h / 2. - 13. + i as f32 * 13.; ui.text(R::new(r.x + 34., q, 28., 13.), l, 9.5, 600, s, 0); ui.text(R::new(r.x + 60., q, 40., 13.), &format!("{v:.0}%"), 10.5, 650, if v > 90. { ui.c.warn } else { t }, 2); } o.clicked.then_some(r) }
+            WidgetKind::Battery => { let l = a.battery.as_ref().and_then(|b| b.data.lock().ok().map(|d| d.0.clone())).unwrap_or_default(); let Some(low) = l.iter().filter(|i| i.level.is_some()).min_by_key(|i| i.level) else { continue }; let v = low.level.unwrap(); let Some((r, o)) = pill(ui, &mut x, id, 76., &format!("{}: {v}%", low.name), open) else { break }; let c = level_color(ui, v, low.charging); gauge(ui, R::new(r.x + 11., r.y + h / 2. - 6., 22., 12.), v, c); ui.text(R::new(r.x + 39., r.y, 34., h), &format!("{v}%"), 12., 600, t, 0); o.clicked.then_some(r) }
+            WidgetKind::Clock => { let now = now_f(); let run = a.clock.timers.iter().filter(|t| !t.rang).min_by(|x, y| x.left(now).total_cmp(&y.left(now))).cloned(); let l = run.map(|t| hms(t.left(now).ceil())).or(a.clock.sw_start.map(|_| hms(a.clock.elapsed(now)))); let w = if let Some(l) = &l { 44. + ui.text_w(l, 12., 650) } else { 39. }; let Some((r, o)) = pill(ui, &mut x, id, w, n, open) else { break }; ui.icon("timer", ic(&r), t); if let Some(l) = l { ui.text(R::new(r.x + 34., r.y, w, h), &l, 12., 650, t, 0); } o.clicked.then_some(r) }
+            WidgetKind::Weather => { let Some(w) = a.weather.lock().ok().and_then(|w| w.now.clone()) else { continue }; let l = format!("{:.0}°", w.temp); let ww = 42. + ui.text_w(&l, 12., 650); let Some((r, o)) = pill(ui, &mut x, id, ww, n, open) else { break }; ui.icon(ls_core::weather::icon(w.code, w.day), ic(&r), t); ui.raw(R::new(r.x + 33., r.y, ww, h), &l, 12., 650, t, 0); o.clicked.then_some(r) }
+            _ => { let Some((r, o)) = pill(ui, &mut x, id, 39., n, open) else { break }; ui.icon(match k { WidgetKind::Mixer => "speaker", WidgetKind::Clipboard => "clip", WidgetKind::Notes => "note", _ => "bulb" }, ic(&r), t); if k == WidgetKind::Mixer && o.hover && ui.st.wheel != 0. { a.nudge_volume(ui.st.wheel * 2.); ui.st.wheel = 0.; } o.clicked.then_some(r) }
+        }; if let Some(r) = r { hit = Some((k, r.x + r.w / 2.)); }
+    }
+    if let Some((k, cx)) = hit { a.act(Act::Fly(k, cx)); } ((x - gap - win.x).max(1.), h)
+}
+pub fn level_color(ui: &Ui, v: u8, charging: bool) -> Color { if charging { [0.35, 0.85, 0.5, 1.] } else if v <= 15 { ui.c.bad } else if v <= 30 { ui.c.warn } else { ui.c.text } }
+pub fn gauge(ui: &mut Ui, r: R, v: u8, c: Color) { ui.stroke(R::new(r.x, r.y, r.w - 3., r.h), 3.5, 1.2, fade(c, 0.65)); ui.fill(R::new(r.r() - 2., r.y + r.h * 0.3, 2., r.h * 0.4), 1., fade(c, 0.65)); let i = R::new(r.x + 2.2, r.y + 2.2, r.w - 7.4, r.h - 4.4); ui.fill(R::new(i.x, i.y, (i.w * v as f32 / 100.).max(1.5), i.h), 1.8, c); }
+#[cfg(test)] mod t { use super::*; fn b() -> RECT { RECT { left: 0, top: 1032, right: 1920, bottom: 1080 } }
+    #[test] fn centered_bar_uses_the_left() { let g = gaps(b(), &[(700, 1200), (1714, 1912)], 26); assert_eq!(spot(&g, 400, Side::Auto, 10), Some((10, 680, false))); assert_eq!(spot(&g, 400, Side::Right, 10), Some((1304, 494, true))); }
+    #[test] fn left_aligned_bar_moves_to_the_tray() { let g = gaps(b(), &[(0, 900), (1714, 1912)], 26); assert_eq!(spot(&g, 400, Side::Auto, 10), Some((1304, 794, true))); }
+    #[test] fn crowded_bar_hides() { let g = gaps(b(), &[(0, 1650), (1714, 1912)], 26); assert_eq!(spot(&g, 400, Side::Auto, 10), None); } }

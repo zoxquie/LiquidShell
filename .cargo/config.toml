@@ -1,0 +1,4 @@
+# Cross-building from Linux uses MinGW. On Windows, `cargo build` with either the
+# MSVC or GNU toolchain works without this file's help.
+[target.x86_64-pc-windows-gnu]
+rustflags = ["-C", "target-feature=+crt-static", "-C", "link-args=-static"]

@@ -1,0 +1,4 @@
+#!/bin/sh
+# Cross-build helper for hosts without a prebuilt Windows std (uses rust-src).
+export RUSTC_BOOTSTRAP=1 CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=x86_64-w64-mingw32-gcc-posix
+exec cargo "$@" -Zbuild-std=std,panic_unwind --target x86_64-pc-windows-gnu
