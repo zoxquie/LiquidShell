@@ -12,6 +12,7 @@ pub mod config;
 pub mod desk;
 pub mod extra;
 pub mod home;
+pub mod keys;
 pub mod lang;
 pub mod material;
 pub mod notes;

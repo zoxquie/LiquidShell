@@ -62,3 +62,9 @@ Anything left out uses its default. Out-of-range values are clamped and unknown 
 | `pressed` | Pressed strength | 0 to 100 % | 56 |
 | `selected` | Selected strength | 0 to 100 % | 62 |
 | `disabled` | Disabled visibility | 15 to 80 % | 40 |
+
+## Shortcut files (`.glasskeys.json`)
+`{"format":"glass-shortcuts","version":1,"keys":[…]}`. Each entry has `key` and optional `then` (`mods`: 1 Alt, 2 Ctrl, 4 Shift, 8 Win; `vk`: Windows key code), `act`, `more`, `app`, `name`, `off`. See SHORTCUTS.md for actions.
+
+## Settings copies
+`copies/` holds `config.json` as it was on each of the last days. Files saved by hand end in `.glasssettings.json`.

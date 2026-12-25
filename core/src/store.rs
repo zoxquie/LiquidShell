@@ -57,6 +57,13 @@ pub fn save(path: &Path, c: &Config) -> std::io::Result<()> {
     if parse(path).is_ok() { let _ = write_atomic(&backup_path(path), &fs::read(path)?); }
     write_atomic(path, &data)
 }
+/// Reads settings from any file, with the same checks as the app's own.
+pub fn read(p: &Path) -> Result<Config, String> { if fs::metadata(p).map_err(|e| e.to_string())?.len() > 32 << 20 { return Err("the file is too large".into()); } let s = fs::read_to_string(p).map_err(|e| e.to_string())?; let v: Value = serde_json::from_str(&s).map_err(|_| "it isn't a settings file".to_string())?; if !v["profiles"].is_array() || !v["widgets"].is_object() { return Err("it isn't a settings file".into()); } parse(p) }
+/// Named copies of the settings. The newest seven stay.
+pub const COPIES: usize = 7;
+pub fn keep(dir: &Path, c: &Config, name: &str) -> std::io::Result<()> { let data = serde_json::to_vec_pretty(c)?; write_atomic(&dir.join(format!("{name}.json")), &data)?; for (p, ..) in copies(dir).into_iter().skip(COPIES) { let _ = fs::remove_file(p); } Ok(()) }
+/// Newest first: (file, name, when it was written).
+pub fn copies(dir: &Path) -> Vec<(PathBuf, String, std::time::SystemTime)> { let mut v: Vec<_> = fs::read_dir(dir).into_iter().flatten().flatten().filter_map(|e| { let p = e.path(); if p.extension()? != "json" { return None; } Some((p.clone(), p.file_stem()?.to_string_lossy().to_string(), e.metadata().ok()?.modified().ok()?)) }).collect(); v.sort_by(|a, b| b.2.cmp(&a.2).then(b.1.cmp(&a.1))); v }
 pub fn load_json<T: DeserializeOwned + Default>(p: &Path) -> T {
     match fs::read(p) {
         Err(_) => T::default(),
@@ -70,6 +77,7 @@ mod t {
     use super::*;
     fn dir(n: &str) -> PathBuf { let d = std::env::temp_dir().join(format!("ls-{n}-{}", std::process::id())); let _ = fs::remove_dir_all(&d); fs::create_dir_all(&d).unwrap(); d.join("config.json") }
     #[test] fn fresh_then_saved() { let p = dir("a"); assert_eq!(load(&p).origin, Origin::Fresh); let mut c = Config::default(); c.active = 2; save(&p, &c).unwrap(); let l = load(&p); assert_eq!(l.origin, Origin::Main); assert_eq!(l.config, c); }
+    #[test] fn copies_are_kept_and_pruned() { let d = dir("copies").with_file_name("copies"); let mut c = Config::default(); for i in 0..10 { c.active = i % 3; keep(&d, &c, &format!("2026-01-{:02}", i + 1)).unwrap(); } let l = copies(&d); assert_eq!(l.len(), COPIES); assert_eq!(read(&l[0].0).unwrap(), c); let bad = d.join("x.json"); fs::write(&bad, "{\"a\":1}").unwrap(); assert!(read(&bad).is_err()); }
     #[test] fn corrupt_uses_backup() {
         let p = dir("b"); let mut c = Config::default(); c.active = 1; save(&p, &c).unwrap(); c.active = 3; save(&p, &c).unwrap();
         fs::write(&p, b"{ broken").unwrap(); let l = load(&p);

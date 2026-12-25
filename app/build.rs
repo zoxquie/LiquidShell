@@ -17,7 +17,7 @@ fn main() {
     let ver = get("version"); let v4 = format!("{},0", ver.replace('.', ","));
     let res = PathBuf::from("res").canonicalize().unwrap();
     let p = |s: &str| res.join(s).display().to_string().replace('\\', "/").replace("//?/", "");
-    let rc = format!("1 ICON \"{}\"\n2 ICON \"{}\"\n1 24 \"{}\"\n1 VERSIONINFO\nFILEVERSION {v4}\nPRODUCTVERSION {v4}\nBEGIN\nBLOCK \"StringFileInfo\"\nBEGIN\nBLOCK \"040904B0\"\nBEGIN\nVALUE \"CompanyName\", \"{}\"\nVALUE \"FileDescription\", \"{}\"\nVALUE \"FileVersion\", \"{ver}\"\nVALUE \"ProductName\", \"{}\"\nVALUE \"ProductVersion\", \"{ver}\"\nEND\nEND\nBLOCK \"VarFileInfo\"\nBEGIN\nVALUE \"Translation\", 0x409, 1200\nEND\nEND\n", p("app.ico"), p("tray-paused.ico"), p("app.manifest"), get("publisher"), get("name"), get("name"));
+    let rc = format!("1 ICON \"{}\"\n2 ICON \"{}\"\n3 ICON \"{}\"\n4 ICON \"{}\"\n1 24 \"{}\"\n1 VERSIONINFO\nFILEVERSION {v4}\nPRODUCTVERSION {v4}\nBEGIN\nBLOCK \"StringFileInfo\"\nBEGIN\nBLOCK \"040904B0\"\nBEGIN\nVALUE \"CompanyName\", \"{}\"\nVALUE \"FileDescription\", \"{}\"\nVALUE \"FileVersion\", \"{ver}\"\nVALUE \"ProductName\", \"{}\"\nVALUE \"ProductVersion\", \"{ver}\"\nEND\nEND\nBLOCK \"VarFileInfo\"\nBEGIN\nVALUE \"Translation\", 0x409, 1200\nEND\nEND\n", p("app.ico"), p("tray-paused.ico"), p("tray-white.ico"), p("tray-black.ico"), p("app.manifest"), get("publisher"), get("name"), get("name"));
     let rcf = out.join("app.rc"); fs::write(&rcf, rc).unwrap();
     if env::var("CARGO_CFG_TARGET_ENV").unwrap() == "gnu" {
         let o = out.join("app_res.o");

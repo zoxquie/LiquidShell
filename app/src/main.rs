@@ -1,6 +1,6 @@
 #![windows_subsystem = "windows"]
 #![allow(clippy::too_many_arguments, clippy::type_complexity)]
-mod app; mod board; mod desk; mod dock; mod finder; mod gfx; mod input; mod island; mod net; mod pages; mod scene; mod tools; mod secret; mod selftest; mod shell; mod strip; mod ui; mod wintools; mod util; mod widgets;
+mod app; mod board; mod desk; mod dock; mod finder; mod gfx; mod input; mod island; mod keys; mod net; mod pages; mod scene; mod tools; mod secret; mod selftest; mod shell; mod strip; mod ui; mod wintools; mod util; mod widgets;
 use app::*;
 use ls_core::{brand, protocol::{Style, HUB_CLASS}};
 use util::*;

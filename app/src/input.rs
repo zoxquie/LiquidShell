@@ -1,17 +1,18 @@
 //! Mouse actions. A low-level hook runs on its own thread, only while one of these options is on
 //! and no fullscreen app is in front. It reads mouse events, never keystrokes, and stores nothing.
 use crate::util::*;
-use ls_core::desk::Mouse;
+use ls_core::desk::{Mouse, Trig};
 use std::{cell::RefCell, sync::{atomic::*, mpsc, Mutex}, time::Instant};
 use windows::Win32::{Foundation::*, Graphics::Gdi::*, System::Threading::GetCurrentThreadId, UI::{Input::KeyboardAndMouse::*, WindowsAndMessaging::*}};
 pub const WM_GESTURE: u32 = WM_APP + 44;
 /// What the hook noticed; sent as wParam, with a detail in lParam.
-pub const G_VOLUME: usize = 1; pub const G_DEVICE: usize = 2; pub const G_MIDDLE: usize = 3; pub const G_EMPTY2: usize = 4; pub const G_EMPTYM: usize = 5; pub const G_TITLE: usize = 6; pub const G_DESK: usize = 7; pub const G_CORNER: usize = 8; pub const G_FADE: usize = 9; pub const G_SHAKE: usize = 10; pub const G_DESKM: usize = 11;
+pub const G_VOLUME: usize = 1; pub const G_DEVICE: usize = 2; pub const G_MIDDLE: usize = 3; pub const G_EMPTY2: usize = 4; pub const G_EMPTYM: usize = 5; pub const G_TITLE: usize = 6; pub const G_DESK: usize = 7; pub const G_CORNER: usize = 8; pub const G_FADE: usize = 9; pub const G_SHAKE: usize = 10; pub const G_DESKM: usize = 11; pub const G_COMBO: usize = 12;
 static CFG: Mutex<Option<Mouse>> = Mutex::new(None); static HUB: AtomicIsize = AtomicIsize::new(0);
 /// Button spans per taskbar (window, left, right), so empty space can be told apart instantly.
 static BUTTONS: Mutex<Vec<(isize, i32, i32)>> = Mutex::new(vec![]);
 #[derive(Default)] struct Drag { h: isize, size: bool, from: POINT, r: RECT, edge: (bool, bool), last: Option<Instant> }
-#[derive(Default)] struct S { m: Mouse, drag: Drag, eat: u32, click: Option<(Instant, POINT, u8)>, corner: Option<(usize, Instant)>, fired: bool, shake: (i32, i32, i32, Vec<Instant>) }
+#[derive(Default)] struct S { m: Mouse, drag: Drag, eat: u32, click: Option<(Instant, POINT, u8)>, corner: Option<(usize, Instant)>, fired: bool, /// The right button is down and kept back until it's clear what it's for
+    hold: Option<(POINT, bool)>, shake: (i32, i32, i32, Vec<Instant>) }
 thread_local! { static ST: RefCell<S> = RefCell::new(S::default()); }
 pub struct Hook { thread: u32 }
 impl Hook {
@@ -44,6 +45,23 @@ unsafe extern "system" fn hook(n: i32, w: WPARAM, l: LPARAM) -> LRESULT {
     CallNextHookEx(None, n, w, l)
 }
 unsafe fn on(s: &mut S, m: u32, i: &MSLLHOOKSTRUCT) -> bool {
+    if i.flags & LLMHF_INJECTED == 0 && !s.m.combos.is_empty() { if let Some(eat) = combos(s, m, i) { return eat; } } on_rest(s, m, i)
+}
+fn mods() -> u8 { down(VK_MENU) as u8 | (down(VK_CONTROL) as u8) << 1 | (down(VK_SHIFT) as u8) << 2 | ((down(VK_LWIN) || down(VK_RWIN)) as u8) << 3 }
+fn right(up: &[bool]) { let l: Vec<INPUT> = up.iter().map(|u| INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi: MOUSEINPUT { dwFlags: if *u { MOUSEEVENTF_RIGHTUP } else { MOUSEEVENTF_RIGHTDOWN }, ..Default::default() } } }).collect(); unsafe { SendInput(&l, size_of::<INPUT>() as i32); } }
+/// Buttons and scrolling with keys held, or with the right button held. None = not ours.
+unsafe fn combos(s: &mut S, m: u32, i: &MSLLHOOKSTRUCT) -> Option<bool> {
+    use ls_core::keys::combo; let p = i.pt; let wheel = (i.mouseData >> 16) as i16; let holds = s.m.combos.iter().any(|c| c.works() && c.on.hold());
+    if let Some((from, used)) = s.hold { let t = match m { WM_MOUSEWHEEL => Some(if wheel > 0 { Trig::HoldUp } else { Trig::HoldDown }), WM_LBUTTONDOWN => Some(Trig::HoldLeft), WM_MBUTTONDOWN => Some(Trig::HoldMiddle), _ => None };
+        if let Some(t) = t { if let Some(c) = combo(&s.m.combos, t, mods()) { s.hold = Some((from, true)); if m != WM_MOUSEWHEEL { s.eat = if m == WM_LBUTTONDOWN { WM_LBUTTONUP } else { WM_MBUTTONUP }; } send(G_COMBO, c as isize); return Some(true); } if !used { s.hold = None; right(&[false]); } return Some(false); }
+        if m == WM_RBUTTONUP { s.hold = None; if !used { right(&[false, true]); } return Some(true); }
+        // A drag with the right button is let through from here on.
+        if m == WM_MOUSEMOVE && !used && ((p.x - from.x).abs() > 6 || (p.y - from.y).abs() > 6) { s.hold = None; right(&[false]); return Some(false); } if s.eat == m && m != 0 { s.eat = 0; return Some(true); } return None; }
+    if m == WM_RBUTTONDOWN && holds && !(s.m.drag && down(VK_MENU)) { s.hold = Some((p, false)); return Some(true); }
+    let t = match m { WM_XBUTTONDOWN => if i.mouseData >> 16 == 1 { Trig::Back } else { Trig::Forward }, WM_MBUTTONDOWN => Trig::Middle, WM_MOUSEWHEEL => if wheel > 0 { Trig::Up } else { Trig::Down }, WM_XBUTTONUP if s.eat == m => { s.eat = 0; return Some(true); } _ => return None };
+    let c = combo(&s.m.combos, t, mods())?; if m != WM_MOUSEWHEEL { s.eat = if m == WM_XBUTTONDOWN { WM_XBUTTONUP } else { WM_MBUTTONUP }; } send(G_COMBO, c as isize); Some(true)
+}
+unsafe fn on_rest(s: &mut S, m: u32, i: &MSLLHOOKSTRUCT) -> bool {
     if let Ok(mut c) = CFG.try_lock() { if let Some(c) = c.take() { s.m = c; } } let p = i.pt; if i.flags & LLMHF_INJECTED != 0 { return false; }
     match m {
         WM_MOUSEMOVE => {

@@ -33,3 +33,10 @@ Results marked PC were repeated with 0.3.0. For 0.3.1, updating a running 0.3.0 
 
 ## 0.4.0
 In the emulator: 73 logic tests, install, damaged settings, two crashes in a row leading to safe mode, uninstall, hidden windows coming back after the app is killed, painting a wallpaper and putting the old one back. The self-test covers the new desktop windows, text recognition, the switcher and the ring, and has not been run on a real PC for this version.
+
+## 0.5.0
+Checked in the emulator, not on a real PC yet: all ready-made shortcuts register without clashes; two-step card; several actions in a row; window moves and undo; typed text; right button + scroll, with plain right-click still working; search words; custom pills and island buttons; loading a settings copy; list filter. 84 core tests pass.
+
+Not tried: per-program shortcuts with real programs, going to a desktop by number, side buttons, the tray icon colors, the Save and Load windows.
+
+The emulator does not pass the pointer to the island where another program's window lies behind it. 0.4.0 does the same there, and the window order is correct, so this is put down to the emulator. Worth a look on a real PC.

@@ -29,7 +29,8 @@ pub struct Edit { pub id: u64, pub text: String, cur: usize, anchor: usize, mult
 #[derive(Clone)]
 enum PopKind { List(Vec<String>, usize), Color([f32; 3], String) }
 #[derive(Clone)]
-struct Pop { id: u64, at: R, kind: PopKind, hi: usize, scroll: f32 }
+struct Pop { id: u64, at: R, kind: PopKind, hi: usize, scroll: f32, /// Typed to narrow a long list down
+    q: String, fresh: bool }
 #[derive(Clone, Debug)]
 pub enum Got { Pick(usize), Color(Rgb) }
 
@@ -63,7 +64,9 @@ pub struct Ui<'a> {
     clip: Vec<R>, tip: Option<(String, R)>, pub hand: bool, ibeam: bool, blocked: bool, pub origin: (f32, f32), /// The pointer moved since the last frame
     pub moved: bool, pub lang: usize, bare: f32,
     // page layout
-    pub x: f32, pub y: f32, pub cw: f32, pub filter: Option<String>, pub hits: usize, card: Option<Card>, pub taps: f32,
+    pub x: f32, pub y: f32, pub cw: f32, pub filter: Option<String>, pub hits: usize, card: Option<Card>, pub taps: f32, /// How fast things settle; 1 = normal
+    pub pace: f32, pub tips: bool, pub roomy: bool, /// The next shortcut field takes a key on its own
+    pub lone: bool,
 }
 pub const ROW: f32 = 54.;
 
@@ -71,7 +74,7 @@ impl<'a> Ui<'a> {
     pub fn new(g: &'a Gpu, st: &'a mut State, c: Colors, mat: Material, font: String, ts: f32, w: f32, h: f32, now: f64, motion: bool) -> Ui<'a> {
         let dt = (now - st.last).clamp(0., 0.05) as f32; st.last = now; st.order.clear();
         let blocked = st.pop.is_some();
-        Ui { g, st, c, mat, font, ts, cmds: vec![], w, h, now, dt, busy: false, motion, off: false, nodes: vec![], wake: None, clip: vec![], tip: None, hand: false, ibeam: false, blocked, origin: (0., 0.), moved: false, lang: 0, bare: 0., x: 0., y: 0., cw: w, filter: None, hits: 0, card: None, taps: 20. }
+        Ui { g, st, c, mat, font, ts, cmds: vec![], w, h, now, dt, busy: false, motion, off: false, nodes: vec![], wake: None, clip: vec![], tip: None, hand: false, ibeam: false, blocked, origin: (0., 0.), moved: false, lang: 0, bare: 0., x: 0., y: 0., cw: w, filter: None, hits: 0, card: None, taps: 20., pace: 1., tips: true, roomy: false, lone: false }
     }
     // ---- drawing -------------------------------------------------------------
     pub fn fill(&mut self, r: R, rad: f32, c: Color) { self.cmds.push(Cmd::Fill(r, rad, c)); }
@@ -102,7 +105,7 @@ impl<'a> Ui<'a> {
     pub fn anim(&mut self, id: u64, to: f32) -> f32 {
         let v = self.st.anims.entry(id).or_insert(to);
         if !self.motion { *v = to; return to; }
-        *v += (to - *v) * (1. - (-self.dt * 18.).exp());
+        *v += (to - *v) * (1. - (-self.dt * 18. * self.pace).exp());
         if (*v - to).abs() < 0.004 { *v = to; } else { self.busy = true; }
         *v
     }
@@ -133,7 +136,7 @@ impl<'a> Ui<'a> {
     }
     pub fn ring(&mut self, id: u64, r: R, rad: f32) { if self.st.focus == id && self.st.focus_vis { let c = rgba(self.c.accent, 1.); let t = self.c.text; self.stroke(R::new(r.x - 3., r.y - 3., r.w + 6., r.h + 6.), rad + 3., 2., c); self.stroke(R::new(r.x - 1., r.y - 1., r.w + 2., r.h + 2.), rad + 1., 1., fade(t, 0.7)); } }
     pub fn tooltip(&mut self, r: R, s: &str) {
-        if s.is_empty() || !self.over(&r) || self.st.down { return; }
+        if s.is_empty() || !self.tips || !self.over(&r) || self.st.down { return; }
         let id = hash_str(s) ^ r.y.to_bits() as u64;
         if self.st.hover_id != id { self.st.hover_id = id; self.st.hover_t = self.now; self.st.tip_on = false; }
         let wait = 0.55 - (self.now - self.st.hover_t);
@@ -211,11 +214,18 @@ impl<'a> Ui<'a> {
         }
         ch
     }
-    pub fn select(&mut self, id: u64, r: R, name: &str, opts: &[String], i: &mut usize) -> bool {
-        let o = self.act(id, r, name, access::Role::Combo); let cur = opts.get(*i).cloned().unwrap_or_default(); if let Some(n) = self.nodes.last_mut() { n.value = cur.clone(); }
+    pub fn select(&mut self, id: u64, r: R, name: &str, opts: &[String], i: &mut usize) -> bool { let cur = opts.get(*i).map(|s| s.split('\t').next().unwrap_or("").to_string()).unwrap_or_default(); self.select_as(id, r, name, &cur, opts, i) }
+    /// Is this list open, or about to be?
+    pub fn popup_of(&self, id: u64) -> bool { self.st.pop.as_ref().is_some_and(|p| p.id == id) || matches!(&self.st.got, Some((g, _)) if *g == id) }
+    pub fn st_click(&self, id: u64) -> bool { self.st.active == id || self.st.focus == id || self.st.click != 0 && self.st.click | 2 == id | 2 || self.st.pressed || self.st.released }
+    /// A small button that stays lit while it's on.
+    pub fn chip(&mut self, id: u64, r: R, s: &str, on: bool) -> bool { let o = self.act(id, r, s, access::Role::Switch); if let Some(n) = self.nodes.last_mut() { n.on = Some(on); } let v = self.anim(id, on as u8 as f32); let lit = self.tone(id, &o); let c = self.c.ctl; let a = rgba(self.c.accent, 0.92); let m = [0, 1, 2, 3].map(|k| c[k] + (a[k] - c[k]) * v); self.lens(r, 9., m, lit); let t = if on { self.c.on_accent } else { self.c.sub }; self.text(r, s, 12., 600, t, 1); self.ring(id, r, 9.); o.clicked }
+    /// Like `select`, with the shown name given separately so the list can be left empty until it opens.
+    pub fn select_as(&mut self, id: u64, r: R, name: &str, cur: &str, opts: &[String], i: &mut usize) -> bool {
+        let o = self.act(id, r, name, access::Role::Combo); if let Some(n) = self.nodes.last_mut() { n.value = cur.into(); }
         let lit = self.tone(id, &o); let c = self.c.ctl; self.lens(r, 10., c, lit); self.ring(id, r, 10.);
-        let (t, s) = (self.c.text, self.c.sub); self.text(R::new(r.x + 12., r.y, r.w - 38., r.h), &cur, 13., 500, t, 0); self.icon("chevron", R::new(r.r() - 26., r.y + (r.h - 16.) / 2., 16., 16.), s);
-        if o.clicked { self.st.pop = Some(Pop { id, at: r, kind: PopKind::List(opts.to_vec(), *i), hi: *i, scroll: 0. }); self.busy = true; }
+        let (t, s) = (self.c.text, self.c.sub); self.text(R::new(r.x + 12., r.y, r.w - 38., r.h), cur, 13., 500, t, 0); self.icon("chevron", R::new(r.r() - 26., r.y + (r.h - 16.) / 2., 16., 16.), s);
+        if o.clicked && !opts.is_empty() { self.st.pop = Some(Pop { id, at: r, kind: PopKind::List(opts.to_vec(), *i), hi: *i, scroll: 0., q: String::new(), fresh: true }); self.busy = true; }
         if o.focus && self.st.pop.is_none() { let n = opts.len(); for k in &self.st.keys { if k.vk == VK_DOWN.0 && *i + 1 < n { *i += 1; return true; } if k.vk == VK_UP.0 && *i > 0 { *i -= 1; return true; } } }
         if let Some((g, Got::Pick(n))) = self.st.got.clone() { if g == id { self.st.got = None; if *i != n { *i = n; return true; } } }
         false
@@ -224,14 +234,14 @@ impl<'a> Ui<'a> {
         let o = self.act(id, r, name, access::Role::Button); if let Some(n) = self.nodes.last_mut() { n.value = c.hex(); }
         let lit = self.tone(id, &o); let k = self.c.ctl; self.lens(r, 10., k, lit); let d = R::new(r.x + 6., r.y + 6., r.h - 12., r.h - 12.); let f = self.dim(rgba(*c, 1.)); self.fill(d, 6., f); self.stroke(d, 6., 1., [1., 1., 1., 0.45]);
         let t = self.c.text; self.text(R::new(d.r() + 8., r.y, r.w - d.w - 18., r.h), &c.hex(), 12.5, 500, t, 0); self.ring(id, r, 10.);
-        if o.clicked { let mut h = c.to_hsv(); if h[1] == 0. { h[0] = 0.58; } self.st.pop = Some(Pop { id, at: r, kind: PopKind::Color(h, c.hex()), hi: 0, scroll: 0. }); self.busy = true; }
+        if o.clicked { let mut h = c.to_hsv(); if h[1] == 0. { h[0] = 0.58; } self.st.pop = Some(Pop { id, at: r, kind: PopKind::Color(h, c.hex()), hi: 0, scroll: 0., q: String::new(), fresh: true }); self.busy = true; }
         if let Some((g, Got::Color(n))) = self.st.got.clone() { if g == id { self.st.got = None; if *c != n { *c = n; return true; } } }
         false
     }
     /// A round color button that opens the same picker as `swatch`.
-    pub fn dot(&mut self, id: u64, r: R, name: &str, c: &mut Rgb) -> bool { let o = self.act(id, r, name, access::Role::Button); self.fill(r.inset(2.), 20., rgba(*c, 1.)); let e = self.c.edge; self.stroke(r.inset(if o.hover { 0. } else { 1. }), 20., 1.5, e); self.ring(id, r, 14.); if o.clicked { self.st.pop = Some(Pop { id, at: r, kind: PopKind::Color(c.to_hsv(), c.hex()), hi: 0, scroll: 0. }); self.busy = true; } if let Some((g, Got::Color(n))) = self.st.got.clone() { if g == id { self.st.got = None; if *c != n { *c = n; return true; } } } false }
+    pub fn dot(&mut self, id: u64, r: R, name: &str, c: &mut Rgb) -> bool { let o = self.act(id, r, name, access::Role::Button); self.fill(r.inset(2.), 20., rgba(*c, 1.)); let e = self.c.edge; self.stroke(r.inset(if o.hover { 0. } else { 1. }), 20., 1.5, e); self.ring(id, r, 14.); if o.clicked { self.st.pop = Some(Pop { id, at: r, kind: PopKind::Color(c.to_hsv(), c.hex()), hi: 0, scroll: 0., q: String::new(), fresh: true }); self.busy = true; } if let Some((g, Got::Color(n))) = self.st.got.clone() { if g == id { self.st.got = None; if *c != n { *c = n; return true; } } } false }
     pub fn hotkey(&mut self, id: u64, r: R, name: &str, k: &mut Option<Hotkey>) -> bool {
-        let o = self.act(id, r, name, access::Role::Button); let cap = self.st.capture == id; let mut ch = false;
+        let lone = std::mem::take(&mut self.lone); let o = self.act(id, r, name, access::Role::Button); let cap = self.st.capture == id; let mut ch = false;
         if o.clicked && !cap { self.st.capture = id; self.st.keys.clear(); self.busy = true; }
         if cap {
             if self.st.focus != id { self.st.capture = 0; }
@@ -239,10 +249,10 @@ impl<'a> Ui<'a> {
                 if key.vk == VK_ESCAPE.0 { self.st.capture = 0; break; }
                 if (key.vk == VK_BACK.0 || key.vk == VK_DELETE.0) && !key.ctrl && !key.alt { *k = None; ch = true; self.st.capture = 0; break; }
                 let h = Hotkey { mods: key.alt as u8 | (key.ctrl as u8) << 1 | (key.shift as u8) << 2 | (key.win as u8) << 3, vk: key.vk };
-                if ![VK_SHIFT.0, VK_CONTROL.0, VK_MENU.0, VK_LWIN.0, VK_RWIN.0].contains(&key.vk) && h.valid() { *k = Some(h); ch = true; self.st.capture = 0; break; }
+                if ![VK_SHIFT.0, VK_CONTROL.0, VK_MENU.0, VK_LWIN.0, VK_RWIN.0].contains(&key.vk) && (h.valid() || lone) { *k = Some(h); ch = true; self.st.capture = 0; break; }
             }
         }
-        let s = if self.st.capture == id { "Press keys… (Esc cancels, Del clears)".into() } else { k.map(|k| k.label()).unwrap_or("Not set".into()) };
+        let s = if self.st.capture == id { if r.w < 230. { "Press keys…".into() } else { "Press keys… (Esc cancels, Del clears)".into() } } else { k.map(|k| k.label()).unwrap_or("Not set".into()) };
         if let Some(n) = self.nodes.last_mut() { n.value = s.clone(); }
         let lit = self.tone(id, &o); let c = if cap { rgba(self.c.accent, 0.3) } else { self.c.ctl }; self.lens(r, 10., c, lit); let t = if k.is_some() || cap { self.c.text } else { self.c.sub }; self.text(r.inset(6.), &s, 12.5, 500, t, 1); self.ring(id, r, 10.);
         ch
@@ -372,7 +382,7 @@ impl<'a> Ui<'a> {
     /// A labelled setting. Returns the area for its control.
     pub fn row(&mut self, label: &str, help: &str, w: f32) -> Option<R> {
         let tw = self.cw - w - 48.; let hh = if help.is_empty() { 0. } else { self.para_h(tw, help, 12.) };
-        let h = (hh + 20. * self.ts + 22.).max(ROW); let r = self.block(&format!("{label} {help}"), h)?;
+        let h = (hh + 20. * self.ts + if self.roomy { 34. } else { 22. }).max(if self.roomy { ROW + 12. } else { ROW }); let r = self.block(&format!("{label} {help}"), h)?;
         let (t, s) = (self.c.text, self.c.sub); let ty = r.y + (h - hh - 19. * self.ts) / 2.;
         self.text(R::new(r.x + 16., ty, tw, 19. * self.ts), label, 13.5, 550, t, 0); if !help.is_empty() { self.para(r.x + 16., ty + 19. * self.ts, tw, help, 12., 400, s); }
         Some(R::new(r.r() - w - 16., r.y + (h - 32.) / 2., w, 32.))
@@ -421,17 +431,24 @@ impl<'a> Ui<'a> {
         let esc = self.st.keys.iter().any(|k| k.vk == VK_ESCAPE.0); let mut close = esc; self.st.keys.retain(|k| k.vk != VK_ESCAPE.0);
         match &mut p.kind {
             PopKind::List(items, cur) => {
-                let ih = 32.; let full = items.len() as f32 * ih + 10.; let h = full.min(330.).min(self.h - oy * 2. - 20.); let w = p.at.w.max(items.iter().map(|s| self.text_w(s, 13., 500)).fold(0., f32::max) + 54.).min(420.);
-                let y = if p.at.b() + h + 8. < self.h - oy { p.at.b() + 4. } else { (p.at.y - h - 4.).max(oy + 8.) }; let x = (p.at.r() - w).max(ox + 8.); let r = R::new(x, y, w, h); self.glass(r, m, bc, Bg::Window);
-                for k in &self.st.keys { match VIRTUAL_KEY(k.vk) { VK_DOWN => p.hi = (p.hi + 1).min(items.len() - 1), VK_UP => p.hi = p.hi.saturating_sub(1), VK_HOME => p.hi = 0, VK_END => p.hi = items.len() - 1, VK_RETURN | VK_SPACE => { self.st.got = Some((p.id, Got::Pick(p.hi))); close = true; } _ => {} } if matches!(VIRTUAL_KEY(k.vk), VK_UP | VK_DOWN | VK_HOME | VK_END) { let t = p.hi as f32 * ih; p.scroll = p.scroll.clamp((t + ih - h + 10.).max(0.), t.max(0.)); } }
-                p.scroll = (p.scroll - self.st.wheel * 64.).clamp(0., full - h); self.clip(r.inset(4.));
-                for (i, s) in items.iter().enumerate() {
-                    let q = R::new(r.x + 5., r.y + 5. + i as f32 * ih - p.scroll, r.w - 10., ih); if q.b() < r.y || q.y > r.b() { continue; } let id = p.id ^ (i as u64 + 77).wrapping_mul(0x9E3779B97F4A7C15);
-                    let hov = self.over(&q) && r.has(self.st.mouse.0, self.st.mouse.1); if hov { p.hi = i; if self.st.released { self.st.got = Some((p.id, Got::Pick(i))); close = true; } } if self.st.click != 0 && self.st.click | 2 == id | 2 { self.st.got = Some((p.id, Got::Pick(i))); close = true; }
-                    self.nodes.push(access::Node { id, r: q, name: s.clone(), role: access::Role::Option, on: Some(i == *cur), ..Default::default() });
-                    if p.hi == i { let c = fade(self.c.text, 0.13); self.fill(q, 9., c); } let t = self.c.text; self.text(R::new(q.x + 32., q.y, q.w - 40., q.h), s, 13., if i == *cur { 600 } else { 450 }, t, 0); if i == *cur { let a = self.c.text; self.icon("check", R::new(q.x + 9., q.y + 8., 16., 16.), a); }
+                // Long lists can be narrowed down by typing. "Name\tGroup" shows the group on the right.
+                let long = items.len() > 12; let head = if long { 42. } else { 0. }; if long { for c in std::mem::take(&mut self.st.chars).chars() { if p.q.chars().count() < 40 { p.q.push(c); p.scroll = 0.; } } if self.st.keys.iter().any(|k| k.vk == VK_BACK.0) { p.q.pop(); p.scroll = 0.; } }
+                let q = p.q.trim().to_lowercase(); let lang = self.lang; let show: Vec<usize> = (0..items.len()).filter(|i| q.is_empty() || { let l = items[*i].to_lowercase(); let t = ls_core::lang::tr(lang, items[*i].split('\t').next().unwrap_or("")).to_lowercase(); q.split_whitespace().all(|w| l.contains(w) || t.contains(w)) }).collect(); if !show.contains(&p.hi) { p.hi = show.first().copied().unwrap_or(usize::MAX); }
+                let ih = 32.; let full = show.len().max(1) as f32 * ih + 10.; let most = (items.len() as f32 * ih + 10. + head).min(if long { 392. } else { 330. }).min(self.h - oy * 2. - 20.); let h = most; let w = p.at.w.max(items.iter().map(|s| match s.split_once('\t') { Some((a, b)) => self.text_w(a, 13., 500) + self.text_w(b, 11., 450) + 26., None => self.text_w(s, 13., 500) }).fold(0., f32::max) + 54.).min(if long { 470. } else { 420. });
+                let below = p.at.b() + h + 8. < self.h - oy; let y = if below { p.at.b() + 4. } else { (p.at.y - h - 4.).max(oy + 8.) }; let h = if below { h.min(full + head) } else { h }; let x = if p.at.x + w < self.w - ox - 8. { p.at.x } else { (p.at.r() - w).max(ox + 8.) }; let r = R::new(x, y, w, h); self.glass(r, m, bc, Bg::Window);
+                if long { let f = R::new(r.x + 8., r.y + 8., r.w - 16., 32.); let (c, t, s) = (self.c.ctl, self.c.text, self.c.sub); self.lens(f, 10., c, 0.); self.icon("search", R::new(f.x + 10., f.y + 8., 16., 16.), s); if p.q.is_empty() { self.text(R::new(f.x + 34., f.y, f.w - 40., f.h), "Type to find", 13., 450, s, 0); } else { let q = p.q.clone(); self.raw(R::new(f.x + 34., f.y, f.w - 46., f.h), &q, 13., 500, t, 0); } let tw = if p.q.is_empty() { 0. } else { self.text_w(&p.q, 13., 500) }; if (self.now * 1.8) as i64 % 2 == 0 { self.fill(R::new((f.x + 35. + tw).min(f.r() - 8.), f.y + 8., 1.5, 16.), 0., t); } self.wake = Some(self.wake.unwrap_or(9.).min(0.28)); }
+                let r0 = r; let r = R::new(r.x, r.y + head, r.w, r.h - head); let at = |hi: usize| show.iter().position(|x| *x == hi).unwrap_or(0);
+                for k in &self.st.keys { let n = show.len(); if n == 0 { break; } match VIRTUAL_KEY(k.vk) { VK_DOWN => p.hi = show[(at(p.hi) + 1).min(n - 1)], VK_UP => p.hi = show[at(p.hi).saturating_sub(1)], VK_NEXT => p.hi = show[(at(p.hi) + 8).min(n - 1)], VK_PRIOR => p.hi = show[at(p.hi).saturating_sub(8)], VK_HOME => p.hi = show[0], VK_END => p.hi = show[n - 1], VK_RETURN => { self.st.got = Some((p.id, Got::Pick(p.hi))); close = true; } VK_SPACE if !long => { self.st.got = Some((p.id, Got::Pick(p.hi))); close = true; } _ => {} } if matches!(VIRTUAL_KEY(k.vk), VK_UP | VK_DOWN | VK_HOME | VK_END | VK_NEXT | VK_PRIOR) { let t = at(p.hi) as f32 * ih; p.scroll = p.scroll.clamp((t + ih - r.h + 10.).max(0.), t.max(0.)); } }
+                if p.fresh { p.fresh = false; p.scroll = (at(p.hi) as f32 * ih - r.h / 2.).max(0.); }
+                p.scroll = (p.scroll - self.st.wheel * 64.).clamp(0., (full - r.h).max(0.)); self.clip(r.inset(4.)); if show.is_empty() { let s = self.c.sub; self.text(R::new(r.x, r.y + 6., r.w, 32.), "Nothing found.", 13., 450, s, 1); }
+                for (n, i) in show.iter().copied().enumerate() { let s = items[i].clone();
+                    let q = R::new(r.x + 5., r.y + 5. + n as f32 * ih - p.scroll, r.w - 10., ih); if q.b() < r.y || q.y > r.b() { continue; } let id = p.id ^ (i as u64 + 77).wrapping_mul(0x9E3779B97F4A7C15);
+                    let hov = self.over(&q) && r.has(self.st.mouse.0, self.st.mouse.1); if hov { if self.moved || self.st.pressed || self.st.released { p.hi = i; } if self.st.released { self.st.got = Some((p.id, Got::Pick(i))); close = true; } } if self.st.click != 0 && self.st.click | 2 == id | 2 { self.st.got = Some((p.id, Got::Pick(i))); close = true; }
+                    self.nodes.push(access::Node { id, r: q, name: s.replace('\t', ", "), role: access::Role::Option, on: Some(i == *cur), ..Default::default() });
+                    let (a, b) = s.split_once('\t').unwrap_or((&s, "")); let bw = if b.is_empty() { 0. } else { self.text_w(b, 11., 450) + 10. };
+                    if p.hi == i { let c = fade(self.c.text, 0.13); self.fill(q, 9., c); } let (t, sc) = (self.c.text, self.c.sub); self.text(R::new(q.x + 32., q.y, q.w - 40. - bw, q.h), a, 13., if i == *cur { 600 } else { 450 }, t, 0); if bw > 0. { self.text(R::new(q.r() - bw - 8., q.y, bw, q.h), b, 11., 450, sc, 2); } if i == *cur { self.icon("check", R::new(q.x + 9., q.y + 8., 16., 16.), t); }
                 }
-                self.unclip(); if self.st.pressed && !r.has(self.st.mouse.0, self.st.mouse.1) && self.st.inside { close = true; }
+                self.unclip(); if self.st.pressed && !r0.has(self.st.mouse.0, self.st.mouse.1) && self.st.inside { close = true; }
             }
             PopKind::Color(hsv, hex) => {
                 let (w, h) = (248., 292.); let y = if p.at.b() + h + 8. < self.h - oy { p.at.b() + 4. } else { (p.at.y - h - 4.).max(oy + 8.) }; let r = R::new((p.at.r() - w).max(ox + 8.), y, w, h); self.glass(r, m, bc, Bg::Window);

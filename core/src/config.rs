@@ -130,20 +130,27 @@ impl Hotkey {
             0x20 => "Space".into(), 0x25 => "Left".into(), 0x26 => "Up".into(), 0x27 => "Right".into(), 0x28 => "Down".into(),
             0x21 => "Page Up".into(), 0x22 => "Page Down".into(), 0x23 => "End".into(), 0x24 => "Home".into(), 0x2D => "Insert".into(), 0x2E => "Delete".into(),
             0xBC => ",".into(), 0xBE => ".".into(), 0xBA => ";".into(), 0xBF => "/".into(), 0xC0 => "`".into(), 0xBD => "-".into(), 0xBB => "=".into(),
+            0x0D => "Enter".into(), 0x08 => "Backspace".into(), 0x09 => "Tab".into(), 0x1B => "Esc".into(), 0x13 => "Pause".into(), 0x14 => "Caps Lock".into(), 0x90 => "Num Lock".into(), 0x91 => "Scroll Lock".into(), 0x2C => "Print Screen".into(), 0x5D => "Menu".into(),
+            0x60..=0x69 => format!("Num {}", self.vk - 0x60), 0x6A => "Num *".into(), 0x6B => "Num Plus".into(), 0x6D => "Num Minus".into(), 0x6E => "Num .".into(), 0x6F => "Num /".into(), 0xDB => "[".into(), 0xDC => "\\".into(), 0xDD => "]".into(), 0xDE => "'".into(), 0xE2 => "<".into(),
+            0xAD => "Mute key".into(), 0xAE => "Volume Down key".into(), 0xAF => "Volume Up key".into(), 0xB0 => "Next Track key".into(), 0xB1 => "Previous Track key".into(), 0xB2 => "Stop key".into(), 0xB3 => "Play key".into(), 0xB4 => "Mail key".into(), 0xB5 => "Media key".into(), 0xB6 => "App 1 key".into(), 0xB7 => "Calculator key".into(), 0xA6 => "Browser Back".into(), 0xA7 => "Browser Forward".into(), 0xA8 => "Browser Refresh".into(), 0xAC => "Browser Home".into(), 0xAA => "Browser Search".into(),
             v => format!("Key {v}"),
         }
     }
     /// A global shortcut must not swallow ordinary typing.
-    pub fn valid(self) -> bool { self.vk != 0 && ((self.mods & (MOD_ALT | MOD_CTRL | MOD_WIN)) != 0 || (0x70..=0x87).contains(&self.vk)) }
+    pub fn valid(self) -> bool { self.vk != 0 && ((self.mods & (MOD_ALT | MOD_CTRL | MOD_WIN)) != 0 || (0x70..=0x87).contains(&self.vk) || (0xA6..=0xB7).contains(&self.vk) || [0x13, 0x91].contains(&self.vk)) }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct Shortcuts { pub settings: Option<Hotkey>, pub search: Option<Hotkey>, pub pause: Option<Hotkey>, pub restore: Option<Hotkey>, pub widgets: Option<Hotkey>, pub profiles: BTreeMap<String, Hotkey> }
+pub struct Shortcuts { pub settings: Option<Hotkey>, pub search: Option<Hotkey>, pub pause: Option<Hotkey>, pub restore: Option<Hotkey>, pub widgets: Option<Hotkey>, /// Shows the list of every shortcut
+    pub sheet: Option<Hotkey>, pub profiles: BTreeMap<String, Hotkey>, /// Own shortcuts rest while a fullscreen app is in front
+    pub rest: bool, /// Say on screen what a shortcut did
+    pub tell: bool, /// Show the choices after the first of two keys
+    pub hint: bool, pub hint_secs: f32 }
 impl Default for Shortcuts {
     fn default() -> Self {
         let k = |m, c: char| Some(Hotkey { mods: m, vk: c as u16 });
-        Shortcuts { settings: k(MOD_CTRL | MOD_ALT, 'G'), search: Some(Hotkey { mods: MOD_ALT, vk: 0x20 }), pause: k(MOD_CTRL | MOD_ALT, 'P'), restore: k(MOD_CTRL | MOD_ALT | MOD_SHIFT, 'R'), widgets: k(MOD_CTRL | MOD_ALT, 'W'), profiles: BTreeMap::new() }
+        Shortcuts { settings: k(MOD_CTRL | MOD_ALT, 'G'), search: Some(Hotkey { mods: MOD_ALT, vk: 0x20 }), pause: k(MOD_CTRL | MOD_ALT, 'P'), restore: k(MOD_CTRL | MOD_ALT | MOD_SHIFT, 'R'), widgets: k(MOD_CTRL | MOD_ALT, 'W'), sheet: Some(Hotkey { mods: MOD_CTRL | MOD_ALT, vk: 0xBF }), profiles: BTreeMap::new(), rest: false, tell: false, hint: true, hint_secs: 3. }
     }
 }
 
@@ -193,14 +200,36 @@ impl Widgets {
 /// The row of small glass buttons on the taskbar itself.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct Strip { pub enabled: bool, pub search: bool, pub pills: Vec<WidgetKind>, pub side: Side, pub all_monitors: bool }
-impl Default for Strip { fn default() -> Self { Strip { enabled: true, search: true, pills: vec![WidgetKind::Media, WidgetKind::Calendar, WidgetKind::System, WidgetKind::Clipboard, WidgetKind::Notes, WidgetKind::Clock], side: Side::Auto, all_monitors: false } } }
+pub struct Strip { pub enabled: bool, pub search: bool, pub pills: Vec<WidgetKind>, pub side: Side, pub all_monitors: bool, /// Buttons that run an action
+    pub acts: Vec<String>, pub gap: f32, /// Icons without words
+    pub compact: bool, pub size: f32 }
+impl Default for Strip { fn default() -> Self { Strip { enabled: true, search: true, pills: vec![WidgetKind::Media, WidgetKind::Calendar, WidgetKind::System, WidgetKind::Clipboard, WidgetKind::Notes, WidgetKind::Clock], side: Side::Auto, all_monitors: false, acts: vec![], gap: 6., compact: false, size: 100. } } }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Island { pub enabled: bool, pub toasts: bool, pub hover: bool, pub secs: f32, pub sound: usize, pub sound_on: bool, pub volume: f32, /// -100 to 100 along the top edge
     pub offset: f32, /// What it says when nothing is going on; empty = the time
-    pub idle: String, pub glow: bool, pub slim: crate::extra::Slim, pub height: f32 }
-impl Default for Island { fn default() -> Self { Island { enabled: false, toasts: true, hover: true, secs: 6., sound: 1, sound_on: false, volume: 45., offset: 0., idle: String::new(), glow: false, slim: Default::default(), height: 30. } } }
+    pub idle: String, pub glow: bool, pub slim: crate::extra::Slim, pub height: f32, pub wide: f32, /// Tabs that show, in order; numbers match `ISLAND_TABS`
+    pub tabs: Vec<u8>, /// Buttons on its shortcuts tab
+    pub acts: Vec<String> }
+pub const ISLAND_TABS: [(&str, &str); 7] = [("Now", "clock"), ("Music", "music"), ("System", "pulse"), ("Volume", "speaker"), ("Shortcuts", "bolt"), ("Alerts", "bell"), ("File shelf", "folder")];
+impl Default for Island { fn default() -> Self { Island { enabled: false, toasts: true, hover: true, secs: 6., sound: 1, sound_on: false, volume: 45., offset: 0., idle: String::new(), glow: false, slim: Default::default(), height: 30., wide: 440., tabs: (0..7).collect(), acts: ["search", "widgets", "settings", "lock", "taskbar", "pause", "timer5", "taskmgr"].map(String::from).to_vec() } } }
+choice!(Opening { Liquid = "Liquid", Grow = "Grow", Slide = "Slide", Fade = "Fade", Plain = "None" } default Liquid);
+choice!(TrayIcon { Color = "Color", White = "White", Black = "Black" } default Color);
+choice!(Spot { Middle = "Upper middle", Top = "Top", Center = "Center" } default Middle);
+/// How the app itself moves and behaves.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Feel { /// Percent of normal
+    pub speed: f32, pub open: Opening, pub tray_icon: TrayIcon, pub tray_click: String, pub tray_middle: String, pub tips: bool, /// Rows, buttons and text in Settings
+    pub roomy: bool, /// A dated copy of the settings once a day
+    pub copies: bool }
+impl Default for Feel { fn default() -> Self { Feel { speed: 100., open: Opening::Liquid, tray_icon: TrayIcon::Color, tray_click: "settings".into(), tray_middle: "widgets".into(), tips: true, roomy: false, copies: true } } }
+/// A word for quick search: "yt cats" opens the address with the rest in place of {q}; an action just runs.
+#[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)] #[serde(default)] pub struct Word { pub word: String, pub to: String }
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Find { pub rows: f32, pub width: f32, pub spot: Spot, pub words: Vec<Word>, pub keys: bool }
+impl Default for Find { fn default() -> Self { let w = |w: &str, t: &str| Word { word: w.into(), to: t.into() }; Find { rows: 8., width: 640., spot: Spot::Middle, keys: true, words: vec![w("yt", "https://www.youtube.com/results?search_query={q}"), w("w", "https://en.wikipedia.org/w/index.php?search={q}"), w("gh", "https://github.com/search?q={q}"), w("maps", "https://www.google.com/maps/search/{q}")] } } }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Extras { pub dock: bool, pub dock_size: f32, pub terminal: bool, pub search_files: bool, pub search_web: bool, pub engine: Engine, pub language: usize, pub check_updates: bool, /// Version that ran last, to say when an update went in
@@ -223,6 +252,7 @@ pub struct Config {
     pub strip: Strip,
     pub island: Island,
     pub extras: Extras,
+    pub feel: Feel, pub find: Find,
     pub docks: Vec<crate::desk::Dock>, pub mouse: crate::desk::Mouse, pub keys: Vec<crate::desk::KeyAction>, pub frames: crate::desk::Frames, pub bar: crate::desk::Bar, pub place: crate::desk::Place, pub desktop: crate::extra::Desktop, pub day: crate::extra::Day, pub tools: crate::extra::Tools,
     pub devices: Vec<crate::home::Device>,
     pub rules: Vec<crate::automation::Rule>,
@@ -232,7 +262,7 @@ pub struct Config {
     pub active: usize,
 }
 impl Default for Config {
-    fn default() -> Self { Config { schema: SCHEMA, first_run_done: false, start_with_windows: false, restore_on_exit: true, glass_anyway: false, enabled: true, perf: Perf::default(), shortcuts: Shortcuts::default(), widgets: Widgets::default(), strip: Strip::default(), island: Island::default(), extras: Extras::default(), docks: vec![Default::default()], mouse: Default::default(), keys: vec![], frames: Default::default(), bar: Default::default(), place: Default::default(), desktop: Default::default(), day: Default::default(), tools: Default::default(), devices: vec![], rules: vec![], preset_batch: crate::presets::BATCH, profiles: crate::presets::all(), active: 0 } }
+    fn default() -> Self { Config { schema: SCHEMA, first_run_done: false, start_with_windows: false, restore_on_exit: true, glass_anyway: false, enabled: true, perf: Perf::default(), shortcuts: Shortcuts::default(), widgets: Widgets::default(), strip: Strip::default(), island: Island::default(), extras: Extras::default(), feel: Feel::default(), find: Find::default(), docks: vec![Default::default()], mouse: Default::default(), keys: vec![], frames: Default::default(), bar: Default::default(), place: Default::default(), desktop: Default::default(), day: Default::default(), tools: Default::default(), devices: vec![], rules: vec![], preset_batch: crate::presets::BATCH, profiles: crate::presets::all(), active: 0 } }
 }
 impl Config {
     pub fn validate(&mut self) {
@@ -252,11 +282,12 @@ impl Config {
         w.order.dedup();
         for k in WidgetKind::ALL { w.items.entry(k.id().into()).or_insert_with(|| Widget { enabled: !matches!(k, WidgetKind::Clipboard | WidgetKind::Home | WidgetKind::Weather), ..Default::default() }); if !w.order.contains(k) { w.order.push(*k); } }
         let mut seen = vec![]; w.order.retain(|k| { let n = !seen.contains(k); seen.push(*k); n });
-        if self.docks.is_empty() { self.docks.push(Default::default()); } self.docks.truncate(4); self.docks.iter_mut().for_each(|d| d.validate()); self.keys.truncate(60);
+        if self.docks.is_empty() { self.docks.push(Default::default()); } self.docks.truncate(4); self.docks.iter_mut().for_each(|d| d.validate()); crate::keys::clean(&mut self.keys); self.mouse.combos.truncate(40);
         c(&mut self.mouse.volume_step, 1., 10., 2.); c(&mut self.mouse.corner_ms, 0., 1500., 250.); c(&mut self.frames.dim_by, 5., 85., 35.); c(&mut self.bar.clock_size, 9., 20., 12.); c(&mut self.bar.icon, 60., 140., 100.); c(&mut self.bar.round, 0., 24., 10.); c(&mut self.bar.tray, 20., 44., 32.); for t in [&mut self.bar.clock_top, &mut self.bar.clock_bottom] { if t.len() > 200 { *t = t.chars().take(100).collect(); } }
         let mut seen = vec![]; self.strip.pills.retain(|k| { let n = !seen.contains(k); seen.push(*k); n });
         c(&mut self.island.secs, 2., 20., 6.); c(&mut self.island.volume, 0., 100., 45.); self.island.sound = self.island.sound.min(7);
         let e = &mut self.extras; c(&mut e.dock_size, 105., 160., 130.); c(&mut e.timer_volume, 0., 100., 70.); c(&mut e.timer_repeat, 1., 20., 5.); e.timer_sound = e.timer_sound.min(7); if e.language >= crate::lang::LANGS.len() { e.language = 0; }
+        { let f = &mut self.feel; c(&mut f.speed, 40., 300., 100.); let f = &mut self.find; c(&mut f.rows, 4., 12., 8.); c(&mut f.width, 480., 960., 640.); f.words.truncate(60); for w in &mut f.words { w.word = w.word.chars().filter(|c| !c.is_whitespace() && !c.is_control()).take(20).collect(); if w.to.len() > 500 { w.to.clear(); } } c(&mut self.shortcuts.hint_secs, 1., 10., 3.); let s = &mut self.strip; c(&mut s.gap, 0., 24., 6.); c(&mut s.size, 80., 120., 100.); s.acts.truncate(12); let i = &mut self.island; c(&mut i.wide, 400., 640., 440.); let mut seen = vec![]; i.tabs.retain(|t| { let n = *t < 7 && !seen.contains(t); seen.push(*t); n }); if i.tabs.is_empty() { i.tabs.push(0); } i.acts.resize(8, String::new()); }
         self.desktop.validate(); self.tools.validate(); { let i = &mut self.island; c(&mut i.offset, -100., 100., 0.); c(&mut i.height, 24., 44., 30.); if i.idle.len() > 200 { i.idle = i.idle.chars().take(100).collect(); } } self.rules.truncate(40); self.devices.truncate(80);
         let names: Vec<String> = self.profiles.iter().map(|p| p.name.clone()).collect();
         self.shortcuts.profiles.retain(|n, h| names.contains(n) && h.valid());

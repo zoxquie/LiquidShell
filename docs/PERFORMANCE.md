@@ -26,3 +26,6 @@ Reproduce with `LiquidShell.exe --selftest`; results go to `selftest` in the dat
 Fixed: with the dock on, pointing at an icon could make the dock window jump between two sizes many times a second, because the pointer position went stale when the window grew. In the emulator, 20 idle seconds with pills, island, dock and weather now draw 32 frames; 0.3.0 drew 190 on a real PC, so the two are not directly comparable.
 
 Moving effects (snow and the like, the visualizer, a clock with seconds) redraw about 30 times a second while they are on and will use noticeably more than the idle goal. That cost has **not** been measured on a real PC. They stop in fullscreen, in Efficiency mode, on battery saver by default and while the PC is locked.
+
+## 0.5.0
+Emulator, software drawing, two slow cores: 0.4% of one core with taskbar glass only, 11% with pills, island, dock and weather. Not comparable with a real PC. Shortcuts cost nothing while idle. The mouse hook runs only while a mouse action is set.

@@ -4,7 +4,7 @@ use ls_core::{config::*, desk::{Bar, Dock, DockHide, Frames, Item, ItemKind, Mou
 use std::fmt::Write;
 use windows::Win32::{Foundation::*, System::Threading::*, UI::{Input::KeyboardAndMouse::*, WindowsAndMessaging::*}};
 pub const T_TEST: usize = 30;
-#[derive(Default)] pub struct Test { step: usize, out: String, before: Option<Image>, cpu: f64, at: Option<std::time::Instant>, frames: u64, clean: bool }
+#[derive(Default)] pub struct Test { keys: Vec<ls_core::keys::KeyAction>, step: usize, out: String, before: Option<Image>, cpu: f64, at: Option<std::time::Instant>, frames: u64, clean: bool }
 fn dir() -> std::path::PathBuf { let d = local_dir().join("selftest"); let _ = std::fs::create_dir_all(&d); d }
 fn save(name: &str, i: &Image) { let n = i.px.len() as u32; let mut b = b"BM".to_vec(); b.extend((54 + n).to_le_bytes()); b.extend([0; 4]); b.extend(54u32.to_le_bytes()); b.extend(40u32.to_le_bytes()); b.extend((i.w as i32).to_le_bytes()); b.extend((-(i.h as i32)).to_le_bytes()); b.extend(1u16.to_le_bytes()); b.extend(32u16.to_le_bytes()); b.extend([0; 24]); b.extend(&i.px); let _ = std::fs::write(dir().join(format!("{name}.bmp")), b); }
 fn strip() -> Option<Image> { let t = *shell::trays().first()?; let r = window_rect(t); backdrop::screen_region(&RECT { top: r.top - 60, ..r }) }
@@ -68,13 +68,15 @@ pub fn step(a: &mut App, t: &mut Test) -> Option<u32> {
         31 => { if let Some(i) = a.find(Kind::Switch) { if let Some(p) = around(a.wins[i].as_ref().unwrap().hwnd) { save("25-switcher", &p); } let l = format!("switcher: {} windows, {} live pictures", a.tl.switch.len(), a.tl.views.count()); w(t, l); a.act(Act::CloseSwitch); } else { w(t, "switcher: no windows open".into()); } if let Some(r) = shell::trays().first().map(|t| window_rect(*t)) { unsafe { let _ = SetCursorPos((r.left + r.right) / 2, r.top - 400); } } a.act(Act::Do("ring".into())); Some(900) }
         32 => { if let Some(i) = a.find(Kind::Ring) { if let Some(p) = around(a.wins[i].as_ref().unwrap().hwnd) { save("26-ring", &p); } w(t, "action ring: PASS".into()); } else { w(t, "action ring: FAIL".into()); } a.act(Act::CloseRing); t.cpu = cpu(); t.frames = a.renders; t.at = Some(std::time::Instant::now()); Some(15000) }
         33 => { idle(a, t, "with snow, glass clock with seconds, visualizer and round corners"); let o = a.cfg.clone(); a.cfg.desktop = Default::default(); a.reconcile(o); Some(4000) }
-        34 => { let n = a.wins.iter().flatten().filter(|x| x.kind.layer() || x.kind == Kind::Big).count(); w(t, format!("desktop windows left after turning them off: {n}")); Some(200) }
-        35 => { t.cpu = cpu(); t.frames = a.renders; t.at = Some(std::time::Instant::now()); Some(20000) }
-        36 => { idle(a, t, "with pills, island, dock and weather"); let o = a.cfg.clone(); a.cfg.strip.enabled = false; a.cfg.island.enabled = false; a.cfg.extras.dock = false; a.cfg.docks[0].on = false; a.reconcile(o); a.apply_now(); Some(3000) }
-        37 => Some(500),
-        38 => { t.cpu = cpu(); t.frames = a.renders; t.at = Some(std::time::Instant::now()); Some(20000) }
-        39 => { idle(a, t, "with taskbar glass only"); status(a, t, "idle in the tray"); a.act(Act::Restore); Some(3000) }
-        40 => { if let (Some(i), Some(b)) = (strip(), &t.before) { let d = diff(b, &i); save("9-after", &i); w(t, format!("after restore the taskbar differs from before by {d:.2} levels")); } a.cfg.enabled = true; a.cfg.active = 0; w(t, "finished".into()); a.act(Act::Exit); None }
+        34 => { let n = a.wins.iter().flatten().filter(|x| x.kind.layer() || x.kind == Kind::Big).count(); w(t, format!("desktop windows left after turning them off: {n}")); let o = a.cfg.clone(); t.keys = std::mem::take(&mut a.cfg.keys); for i in 0..ls_core::keys::SETS.len() { ls_core::keys::add_set(&mut a.cfg, i); } a.reconcile(o); a.act(Act::Do("keysheet".into())); Some(1500) }
+        35 => { if let Some(p) = a.find(Kind::Sheet).and_then(|i| around(a.wins[i].as_ref().unwrap().hwnd)) { save("27-shortcuts", &p); } let l = ls_core::keys::entries(&a.cfg).len(); w(t, format!("shortcuts: {} set, {} taken by other programs{}", l, a.ks.bad.len(), if a.hotkey_bad.is_empty() { String::new() } else { format!(": {}", a.hotkey_bad.join(", ")) })); if let Some(i) = a.find(Kind::Sheet) { a.hide_now(i); } tap(&[VK_LCONTROL, VK_LMENU, VK_SPACE]); Some(900) }
+        36 => { let on = a.shown(Kind::Hint); if let Some(p) = a.find(Kind::Hint).and_then(|i| around(a.wins[i].as_ref().unwrap().hwnd)) { save("28-two-step", &p); } w(t, format!("two-step shortcut: {}", if on { "PASS" } else { "FAIL" })); a.end_wait(); let o = a.cfg.clone(); a.cfg.keys = std::mem::take(&mut t.keys); a.reconcile(o); Some(500) }
+        37 => { t.cpu = cpu(); t.frames = a.renders; t.at = Some(std::time::Instant::now()); Some(20000) }
+        38 => { idle(a, t, "with pills, island, dock and weather"); let o = a.cfg.clone(); a.cfg.strip.enabled = false; a.cfg.island.enabled = false; a.cfg.extras.dock = false; a.cfg.docks[0].on = false; a.reconcile(o); a.apply_now(); Some(3000) }
+        39 => Some(500),
+        40 => { t.cpu = cpu(); t.frames = a.renders; t.at = Some(std::time::Instant::now()); Some(20000) }
+        41 => { idle(a, t, "with taskbar glass only"); status(a, t, "idle in the tray"); a.act(Act::Restore); Some(3000) }
+        42 => { if let (Some(i), Some(b)) = (strip(), &t.before) { let d = diff(b, &i); save("9-after", &i); w(t, format!("after restore the taskbar differs from before by {d:.2} levels")); } a.cfg.enabled = true; a.cfg.active = 0; w(t, "finished".into()); a.act(Act::Exit); None }
         _ => None,
     }
 }

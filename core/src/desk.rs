@@ -1,5 +1,5 @@
 //! Settings for the dock, mouse actions, window frames and taskbar details.
-use crate::{color::Rgb, config::Hotkey};
+use crate::color::Rgb;
 use serde::{Deserialize, Serialize};
 macro_rules! choice { ($n:ident { $($v:ident = $l:literal),* $(,)? } default $d:ident) => {
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)] #[serde(rename_all = "snake_case")] pub enum $n { $($v),* }
@@ -43,10 +43,11 @@ pub fn layout(sizes: &[f32], gap: f32, zoom: f32, at: Option<f32>, amount: f32) 
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)] #[serde(default)]
-pub struct Mouse { pub volume: bool, pub volume_step: f32, pub volume_ctrl_device: bool, pub middle_close: bool, pub empty_double: String, pub empty_middle: String, pub title_middle: String, pub desk_double: String, pub desk_middle: String, pub edges: [String; 4], pub shake: bool, pub corners: [String; 4], pub corner_ms: f32, pub drag: bool, pub fade: bool }
-impl Default for Mouse { fn default() -> Self { Mouse { volume: false, volume_step: 2., volume_ctrl_device: false, middle_close: false, empty_double: String::new(), empty_middle: String::new(), title_middle: String::new(), desk_double: String::new(), desk_middle: String::new(), edges: Default::default(), shake: false, corners: Default::default(), corner_ms: 250., drag: false, fade: false } } }
-impl Mouse { pub fn any(&self) -> bool { self.volume || self.volume_ctrl_device || self.middle_close || self.drag || self.fade || self.shake || self.corners.iter().chain(&self.edges).chain([&self.desk_middle, &self.empty_double, &self.empty_middle, &self.title_middle, &self.desk_double]).any(|s| !s.is_empty()) } pub fn bar(&self) -> bool { self.middle_close || !self.empty_double.is_empty() || !self.empty_middle.is_empty() } }
-#[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)] #[serde(default)] pub struct KeyAction { pub key: Option<Hotkey>, pub act: String }
+pub struct Mouse { pub volume: bool, pub volume_step: f32, pub volume_ctrl_device: bool, pub middle_close: bool, pub empty_double: String, pub empty_middle: String, pub title_middle: String, pub desk_double: String, pub desk_middle: String, pub edges: [String; 4], pub shake: bool, pub corners: [String; 4], pub corner_ms: f32, pub drag: bool, pub fade: bool, /// Buttons and scrolling with keys held
+    pub combos: Vec<Combo> }
+impl Default for Mouse { fn default() -> Self { Mouse { volume: false, volume_step: 2., volume_ctrl_device: false, middle_close: false, empty_double: String::new(), empty_middle: String::new(), title_middle: String::new(), desk_double: String::new(), desk_middle: String::new(), edges: Default::default(), shake: false, corners: Default::default(), corner_ms: 250., drag: false, fade: false, combos: vec![] } } }
+impl Mouse { pub fn any(&self) -> bool { self.combos.iter().any(|c| c.works()) || self.volume || self.volume_ctrl_device || self.middle_close || self.drag || self.fade || self.shake || self.corners.iter().chain(&self.edges).chain([&self.desk_middle, &self.empty_double, &self.empty_middle, &self.title_middle, &self.desk_double]).any(|s| !s.is_empty()) } pub fn bar(&self) -> bool { self.middle_close || !self.empty_double.is_empty() || !self.empty_middle.is_empty() } }
+pub use crate::keys::{Combo, KeyAction, Trig};
 
 choice!(Corner { Windows = "As Windows", Square = "Square", Small = "Slightly round", Round = "Round" } default Windows);
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)] #[serde(default)]

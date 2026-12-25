@@ -1,4 +1,5 @@
-- Desktop clock, effects, sound visualizer and wallpaper painter
-- Live previews and new looks for the dock
-- Action ring, window switcher and screen tools
-- Fixes dock flicker
+- Ready-made shortcut sets, two-step keys, per-program shortcuts, several actions in a row
+- Ctrl + Alt + / shows all your shortcuts
+- Mouse buttons and scrolling can run actions
+- More to customize: animations, island, pills, search, tray icon
+- Daily copies of your settings
