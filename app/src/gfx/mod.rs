@@ -23,11 +23,12 @@ impl R {
     pub fn and(&self, o: &R) -> R { let x = self.x.max(o.x); let y = self.y.max(o.y); R { x, y, w: (self.r().min(o.r()) - x).max(0.), h: (self.b().min(o.b()) - y).max(0.) } }
     fn d(&self) -> D2D_RECT_F { D2D_RECT_F { left: self.x, top: self.y, right: self.r(), bottom: self.b() } }
 }
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Bg { Window, Wallpaper(R), None }
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Glass { pub rect: R, pub mat: Material, pub body: Rgb, pub alpha: f32, pub bg: Bg, pub taps: f32, /// Drops (x, y, radius, reach) that melt into the shape.
     pub drops: [[f32; 4]; 2] }
+#[derive(PartialEq)]
 pub enum Cmd {
     Glass(Box<Glass>), Fill(R, f32, Color), Stroke(R, f32, f32, Color), Grad(R, f32, Color, Color, bool), GradStroke(R, f32, f32, Color, Color),
     Line(f32, f32, f32, f32, f32, Color), Circle(f32, f32, f32, Color), Text(IDWriteTextLayout, f32, f32, Color), Icon(&'static str, R, Color, f32),
@@ -105,6 +106,8 @@ impl Gpu {
         }
     }
     pub fn composited(&self) -> bool { self.dcomp.is_some() }
+    /// Asks Windows to take back memory the program has freed but still holds.
+    pub fn give_back() { #[repr(C)] struct H(u32, u32); let h = H(1, 0); unsafe { let _ = windows::Win32::System::Memory::HeapSetInformation(None, windows::Win32::System::Memory::HeapOptimizeResources, Some(&h as *const _ as _), 8); } }
     pub fn trim(&self) { self.layouts.borrow_mut().clear(); self.images.borrow_mut().clear(); unsafe { self.ctx.ClearState(); self.ctx.Flush(); if let Ok(d) = self.dev.cast::<IDXGIDevice3>() { d.Trim(); } } }
 
     // ---- text --------------------------------------------------------------

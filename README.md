@@ -20,6 +20,7 @@ A small native Windows 11 utility that gives the real taskbar, Start menu and sy
 | Document | What's in it |
 |---|---|
 | [docs/INSTALL.md](docs/INSTALL.md) | Installing, uninstalling, getting Windows back if something looks wrong |
+| [docs/WINDOWS.md](docs/WINDOWS.md) | Window layouts, snap zones, setups and the to-do list |
 | [docs/SHORTCUTS.md](docs/SHORTCUTS.md) | Every kind of shortcut, action and mouse combination |
 | [docs/FEATURES.md](docs/FEATURES.md) | WinGlass comparison: what was verified, what this app does, what it doesn't |
 | [docs/WINDHAWK-NEXUS.md](docs/WINDHAWK-NEXUS.md) | What it covers from Windhawk and Winstep Nexus, and what it doesn't |

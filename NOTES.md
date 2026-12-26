@@ -1,5 +1,6 @@
-- Ready-made shortcut sets, two-step keys, per-program shortcuts, several actions in a row
-- Ctrl + Alt + / shows all your shortcuts
-- Mouse buttons and scrolling can run actions
-- More to customize: animations, island, pills, search, tray icon
-- Daily copies of your settings
+- Setups: a whole look in one click, with Undo
+- Keyboard map: see every shortcut and click a key to set one
+- Window layouts and your own snap zones
+- To-do widget that understands “rent fri”
+- Mix two styles, or match your wallpaper
+- Draws less when nothing changes

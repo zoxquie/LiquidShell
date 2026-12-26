@@ -19,7 +19,7 @@ choice!(Maximized { Same = "No change", Solid = "More solid", Full = "Full bar",
 choice!(PerfMode { Quality = "Quality", Balanced = "Balanced", Efficiency = "Efficiency", Paused = "Paused" } default Balanced);
 choice!(AutoMode { Nothing = "Do nothing", Efficiency = "Efficiency", Pause = "Pause" } default Efficiency);
 choice!(BackdropSource { Wallpaper = "Wallpaper", Snapshot = "Snapshot", Live = "Live" } default Snapshot);
-choice!(WidgetKind { Media = "Music", Mixer = "Volume mixer", Calendar = "Calendar", Clipboard = "Clipboard", Notes = "Notes", System = "System monitor", Clock = "Clock and timers", Battery = "Batteries", Home = "Smart home", Weather = "Weather" } default Media);
+choice!(WidgetKind { Media = "Music", Mixer = "Volume mixer", Calendar = "Calendar", Clipboard = "Clipboard", Notes = "Notes", Todo = "To-do", System = "System monitor", Clock = "Clock and timers", Battery = "Batteries", Home = "Smart home", Weather = "Weather" } default Media);
 choice!(Side { Auto = "Automatic", Left = "Left", Right = "Right" } default Auto);
 choice!(Engine { Google = "Google", Bing = "Bing", DuckDuckGo = "DuckDuckGo", Brave = "Brave" } default Google);
 
@@ -191,7 +191,7 @@ impl Default for Widgets {
         Widgets { items, order: WidgetKind::ALL.to_vec(), locked: false, gap: 12., columns: 2., sample_secs: 2., show_gpu: true, show_net: true, show_disk: true, clip_days: 7., clip_items: 100., clip_kb: 256., clip_images: true, clip_paste: true, behind: true, week_starts_monday: false, google_client_id: String::new(), google_calendars: vec![], google_connected: false }
     }
 }
-impl WidgetKind { pub fn id(self) -> &'static str { match self { WidgetKind::Media => "media", WidgetKind::Mixer => "mixer", WidgetKind::Calendar => "calendar", WidgetKind::Clipboard => "clipboard", WidgetKind::Notes => "notes", WidgetKind::System => "system", WidgetKind::Clock => "clock", WidgetKind::Battery => "battery", WidgetKind::Home => "home", WidgetKind::Weather => "weather" } } }
+impl WidgetKind { pub fn id(self) -> &'static str { match self { WidgetKind::Media => "media", WidgetKind::Mixer => "mixer", WidgetKind::Calendar => "calendar", WidgetKind::Clipboard => "clipboard", WidgetKind::Notes => "notes", WidgetKind::Todo => "todo", WidgetKind::System => "system", WidgetKind::Clock => "clock", WidgetKind::Battery => "battery", WidgetKind::Home => "home", WidgetKind::Weather => "weather" } } }
 impl Widgets {
     pub fn get(&self, k: WidgetKind) -> Widget { self.items.get(k.id()).cloned().unwrap_or_default() }
     pub fn get_mut(&mut self, k: WidgetKind) -> &mut Widget { self.items.entry(k.id().into()).or_default() }
@@ -203,7 +203,7 @@ impl Widgets {
 pub struct Strip { pub enabled: bool, pub search: bool, pub pills: Vec<WidgetKind>, pub side: Side, pub all_monitors: bool, /// Buttons that run an action
     pub acts: Vec<String>, pub gap: f32, /// Icons without words
     pub compact: bool, pub size: f32 }
-impl Default for Strip { fn default() -> Self { Strip { enabled: true, search: true, pills: vec![WidgetKind::Media, WidgetKind::Calendar, WidgetKind::System, WidgetKind::Clipboard, WidgetKind::Notes, WidgetKind::Clock], side: Side::Auto, all_monitors: false, acts: vec![], gap: 6., compact: false, size: 100. } } }
+impl Default for Strip { fn default() -> Self { Strip { enabled: true, search: true, pills: vec![WidgetKind::Media, WidgetKind::Calendar, WidgetKind::System, WidgetKind::Clipboard, WidgetKind::Notes, WidgetKind::Todo, WidgetKind::Clock], side: Side::Auto, all_monitors: false, acts: vec![], gap: 6., compact: false, size: 100. } } }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Island { pub enabled: bool, pub toasts: bool, pub hover: bool, pub secs: f32, pub sound: usize, pub sound_on: bool, pub volume: f32, /// -100 to 100 along the top edge
@@ -253,6 +253,7 @@ pub struct Config {
     pub island: Island,
     pub extras: Extras,
     pub feel: Feel, pub find: Find,
+    pub zones: crate::layouts::Zones, pub layouts: Vec<crate::layouts::Layout>,
     pub docks: Vec<crate::desk::Dock>, pub mouse: crate::desk::Mouse, pub keys: Vec<crate::desk::KeyAction>, pub frames: crate::desk::Frames, pub bar: crate::desk::Bar, pub place: crate::desk::Place, pub desktop: crate::extra::Desktop, pub day: crate::extra::Day, pub tools: crate::extra::Tools,
     pub devices: Vec<crate::home::Device>,
     pub rules: Vec<crate::automation::Rule>,
@@ -262,7 +263,7 @@ pub struct Config {
     pub active: usize,
 }
 impl Default for Config {
-    fn default() -> Self { Config { schema: SCHEMA, first_run_done: false, start_with_windows: false, restore_on_exit: true, glass_anyway: false, enabled: true, perf: Perf::default(), shortcuts: Shortcuts::default(), widgets: Widgets::default(), strip: Strip::default(), island: Island::default(), extras: Extras::default(), feel: Feel::default(), find: Find::default(), docks: vec![Default::default()], mouse: Default::default(), keys: vec![], frames: Default::default(), bar: Default::default(), place: Default::default(), desktop: Default::default(), day: Default::default(), tools: Default::default(), devices: vec![], rules: vec![], preset_batch: crate::presets::BATCH, profiles: crate::presets::all(), active: 0 } }
+    fn default() -> Self { Config { schema: SCHEMA, first_run_done: false, start_with_windows: false, restore_on_exit: true, glass_anyway: false, enabled: true, perf: Perf::default(), shortcuts: Shortcuts::default(), widgets: Widgets::default(), strip: Strip::default(), island: Island::default(), extras: Extras::default(), feel: Feel::default(), find: Find::default(), zones: Default::default(), layouts: vec![], docks: vec![Default::default()], mouse: Default::default(), keys: vec![], frames: Default::default(), bar: Default::default(), place: Default::default(), desktop: Default::default(), day: Default::default(), tools: Default::default(), devices: vec![], rules: vec![], preset_batch: crate::presets::BATCH, profiles: crate::presets::all(), active: 0 } }
 }
 impl Config {
     pub fn validate(&mut self) {
@@ -282,7 +283,7 @@ impl Config {
         w.order.dedup();
         for k in WidgetKind::ALL { w.items.entry(k.id().into()).or_insert_with(|| Widget { enabled: !matches!(k, WidgetKind::Clipboard | WidgetKind::Home | WidgetKind::Weather), ..Default::default() }); if !w.order.contains(k) { w.order.push(*k); } }
         let mut seen = vec![]; w.order.retain(|k| { let n = !seen.contains(k); seen.push(*k); n });
-        if self.docks.is_empty() { self.docks.push(Default::default()); } self.docks.truncate(4); self.docks.iter_mut().for_each(|d| d.validate()); crate::keys::clean(&mut self.keys); self.mouse.combos.truncate(40);
+        if self.docks.is_empty() { self.docks.push(Default::default()); } self.docks.truncate(4); self.docks.iter_mut().for_each(|d| d.validate()); crate::keys::clean(&mut self.keys); self.zones.validate(); crate::layouts::clean(&mut self.layouts); self.mouse.combos.truncate(40);
         c(&mut self.mouse.volume_step, 1., 10., 2.); c(&mut self.mouse.corner_ms, 0., 1500., 250.); c(&mut self.frames.dim_by, 5., 85., 35.); c(&mut self.bar.clock_size, 9., 20., 12.); c(&mut self.bar.icon, 60., 140., 100.); c(&mut self.bar.round, 0., 24., 10.); c(&mut self.bar.tray, 20., 44., 32.); for t in [&mut self.bar.clock_top, &mut self.bar.clock_bottom] { if t.len() > 200 { *t = t.chars().take(100).collect(); } }
         let mut seen = vec![]; self.strip.pills.retain(|k| { let n = !seen.contains(k); seen.push(*k); n });
         c(&mut self.island.secs, 2., 20., 6.); c(&mut self.island.volume, 0., 100., 45.); self.island.sound = self.island.sound.min(7);

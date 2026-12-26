@@ -1,5 +1,5 @@
 //! Tools: action ring, window switcher, live previews, screen text, color picker, ruler, pinned pictures, QR codes and small helpers.
-use crate::{app::*, dock::{self, Stack}, gfx::{backdrop::{self, Image}, *}, shell, ui::{access::Role, *}, util::*, widgets::{*, index::{Entry, What}}, wintools::{self, Task}};
+use crate::{app::*, dock::{self, Stack}, gfx::{backdrop::{self, Image}, *}, ui::{access::Role, *}, util::*, widgets::{*, index::{Entry, What}}, wintools::{self, Task}};
 use ls_core::{action, brand, color::Rgb, desk::*, extra::*, material::*};
 use std::{path::{Path, PathBuf}, sync::{Arc, Mutex}, time::Instant};
 use windows::{core::*, Win32::{Foundation::*, Graphics::{Dwm::*, Gdi::*}, System::{Com::*, LibraryLoader::GetModuleHandleW, Ole::*, Power::*}, UI::{Input::KeyboardAndMouse::*, Shell::*, WindowsAndMessaging::*}}};
@@ -33,7 +33,7 @@ impl Previews {
     }
 }
 fn act_item(id: &str) -> Item { Item { kind: ItemKind::Action, target: id.into(), ..Default::default() } }
-fn pointer() -> POINT { let mut p = POINT::default(); unsafe { let _ = GetCursorPos(&mut p); } p }
+pub fn pointer() -> POINT { let mut p = POINT::default(); unsafe { let _ = GetCursorPos(&mut p); } p }
 
 impl App {
     fn center_popup(&mut self, k: Kind, w: f32) { let p = pointer(); let m = unsafe { monitor_info(MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST)).rcWork }; self.popup(k, w, (m.left + m.right) / 2, (m.top + m.bottom) / 2); }

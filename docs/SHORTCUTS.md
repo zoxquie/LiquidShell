@@ -1,7 +1,8 @@
 # Shortcuts and actions
 
 ## Keys
-- **Ready-made sets** (Settings, Shortcuts): arrange windows, number pad windows, nudge windows, music and sound, desktops, screen tools, dock by number, two-step keys. 75 shortcuts in all. Keys already in use are skipped.
+- **Ready-made sets** (Settings, Shortcuts): arrange windows, number pad windows, nudge windows, music and sound, zones, desktops, screen tools, dock by number, two-step keys. 84 shortcuts in all. Keys already in use are skipped.
+- **Keyboard map**: shows what is taken while the chosen keys are held. Click a key to give it an action.
 - **Your own**: up to 200. Each can have a second key, work in one program only, run up to 12 actions in a row, carry its own name, and be switched off without deleting it.
 - **Two steps**: the first combination waits (3 s unless changed) for one more key. A card lists the choices. The second keys are taken from other programs only during that wait.
 - **Warnings**: a line says so when keys clash inside the app, are taken by another program, or already mean something in Windows or most programs.
@@ -19,6 +20,8 @@ Only the exact combinations are registered with Windows. The app never sees othe
 | `text:hello` | Types text. Stored as plain text, so don't use it for passwords |
 | `vol:40`, `light:60` | Sets volume or screen brightness |
 | `see:80`, `size:1280x720` | Makes the window this solid, or this size |
+| `zone:2`, `layout:Work` | Moves the window to a zone, brings back a window layout |
+| `setup:Winter` | Switches to a setup |
 | `desk:2`, `dock:3` | Goes to a virtual desktop, opens a dock icon |
 | `timer:25`, `say:words`, `profile:Ocean` | Timer, speech, glass profile |
 | `wait:500` | Waits between actions, in milliseconds |

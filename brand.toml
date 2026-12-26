@@ -4,6 +4,6 @@ id = "LiquidShell"
 publisher = "LiquidShell Project"
 website = ""
 tagline = "Liquid glass for your desktop"
-version = "0.5.0"
+version = "0.6.0"
 # GitHub "owner/repository" with releases to update from, for example "you/your-app". Empty = no update check.
 updates = "zoxquie/LiquidShell"

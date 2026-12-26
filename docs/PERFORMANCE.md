@@ -29,3 +29,6 @@ Moving effects (snow and the like, the visualizer, a clock with seconds) redraw 
 
 ## 0.5.0
 Emulator, software drawing, two slow cores: 0.4% of one core with taskbar glass only, 11% with pills, island, dock and weather. Not comparable with a real PC. Shortcuts cost nothing while idle. The mouse hook runs only while a mouse action is set.
+
+## 0.6.0
+The 0.3.0 self-test on the real PC showed about 190 redraws in 20 idle seconds with pills, island, dock and weather, and 114 MB private memory. Windows whose picture hasn't changed are no longer drawn again, and freed memory is handed back when the last window closes. In the emulator this went from 34 to 27 redraws in 20 seconds. The effect on the real PC hasn't been measured; the self-test now lists which windows drew.

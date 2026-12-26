@@ -40,3 +40,8 @@ Checked in the emulator, not on a real PC yet: all ready-made shortcuts register
 Not tried: per-program shortcuts with real programs, going to a desktop by number, side buttons, the tray icon colors, the Save and Load windows.
 
 The emulator does not pass the pointer to the island where another program's window lies behind it. 0.4.0 does the same there, and the window order is correct, so this is put down to the emulator. Worth a look on a real PC.
+
+## 0.6.0
+Checked in the emulator, not on a real PC yet: setups and their Undo (compared setting by setting); keyboard map assigning a key; zones by shortcut and by dropping a window; a layout remembered and brought back; to-do card; mixing styles. 95 core tests pass.
+
+The emulator doesn't announce when a window drag starts, so for the zone test that announcement was sent by a small helper program. On Windows it comes from the system. Not tried: layouts with real programs, Store apps or several screens; starting missing programs; matching a real wallpaper.

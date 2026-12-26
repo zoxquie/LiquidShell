@@ -109,7 +109,7 @@ impl<'a> Ui<'a> {
         if (*v - to).abs() < 0.004 { *v = to; } else { self.busy = true; }
         *v
     }
-    fn over(&self, r: &R) -> bool { !self.blocked && self.st.inside && r.has(self.st.mouse.0, self.st.mouse.1) && self.clip.last().is_none_or(|c| c.has(self.st.mouse.0, self.st.mouse.1)) }
+    pub fn over(&self, r: &R) -> bool { !self.blocked && self.st.inside && r.has(self.st.mouse.0, self.st.mouse.1) && self.clip.last().is_none_or(|c| c.has(self.st.mouse.0, self.st.mouse.1)) }
     pub fn act(&mut self, id: u64, r: R, name: &str, role: access::Role) -> Resp {
         let name = ls_core::lang::tr(self.lang, name);
         if self.off { self.nodes.push(access::Node { id, r, name: name.into(), role, off: true, ..Default::default() }); return Resp::default(); }
