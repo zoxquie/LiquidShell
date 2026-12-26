@@ -4,6 +4,10 @@ version.workspace = true
 edition.workspace = true
 build = "build.rs"
 
+[features]
+# A pretend GitHub in C:\fakehub, only for testing updates.
+fake-updates = []
+
 [dependencies]
 ls-core = { path = "../core" }
 serde_json = "1"

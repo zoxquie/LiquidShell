@@ -1,0 +1,27 @@
+//! Finds the newest version in a list of GitHub releases.
+use serde_json::Value;
+#[derive(Clone, Debug, PartialEq, Default)] pub struct Found { pub version: String, pub url: String, /// SHA-256 as GitHub reports it for the uploaded file
+    pub sha: String, /// Address of SHA256SUMS.txt, when attached
+    pub sums: String, pub news: String }
+/// The first x.y.z in a text: "v0.7.0", "LiquidShell 0.7.0", "LiquidShell-Setup-0.7.0.exe".
+pub fn version_in(s: &str) -> Option<[u32; 3]> { for w in s.split(|c: char| !(c.is_ascii_digit() || c == '.')) { let p: Vec<&str> = w.trim_matches('.').split('.').collect(); if p.len() == 3 { if let (Ok(a), Ok(b), Ok(c)) = (p[0].parse(), p[1].parse(), p[2].parse()) { return Some([a, b, c]); } } } None }
+pub fn is_hash(s: &str) -> bool { s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit()) }
+/// Looks through published releases, whatever their order. A release counts when it holds an installer; its version is read from the
+/// tag, then the installer's file name, then the title, so a release tagged by hand works too. Ok(None) = nothing newer.
+pub fn pick(list: &Value, now: &str) -> Result<Option<Found>, String> {
+    let all = list.as_array().ok_or("GitHub's answer couldn't be read.")?; let mut best: Option<([u32; 3], Found)> = None; let mut any = false; let mut bare = false; let s = |v: &Value| v.as_str().unwrap_or("").to_string();
+    for r in all { if r["draft"] == true || r["prerelease"] == true { continue; } let Some(a) = r["assets"].as_array() else { continue }; let Some(x) = a.iter().find(|x| { let n = s(&x["name"]).to_lowercase(); n.ends_with(".exe") && n.contains("setup") && x["state"].as_str().is_none_or(|s| s == "uploaded") }) else { continue };
+        let Some(v) = version_in(&s(&r["tag_name"])).or_else(|| version_in(&s(&x["name"]))).or_else(|| version_in(&s(&r["name"]))) else { continue }; any = true; let sha = s(&x["digest"]).trim_start_matches("sha256:").to_lowercase(); let sums = a.iter().find(|x| s(&x["name"]).eq_ignore_ascii_case("SHA256SUMS.txt")).map(|x| s(&x["browser_download_url"])).unwrap_or_default(); if !is_hash(&sha) && sums.is_empty() { bare = true; continue; }
+        if best.as_ref().is_none_or(|b| v > b.0) { best = Some((v, Found { version: format!("{}.{}.{}", v[0], v[1], v[2]), url: s(&x["browser_download_url"]), sha: if is_hash(&sha) { sha } else { String::new() }, sums, news: s(&r["body"]).chars().filter(|c| *c != '\r').take(400).collect() })); } }
+    if !any { return Err("No version has been published yet.".into()); } match best { Some((v, f)) => Ok((v > version_in(now).unwrap_or_default()).then_some(f)), None if bare => Err("The newest release can't be checked for damage, so it wasn't used.".into()), None => Ok(None) }
+}
+/// Does the file match everything the release says about it? One of the two has to be there, and none may disagree.
+pub fn matches(f: &Found, sums: Option<&str>, name: &str, got: &str) -> bool { let a = is_hash(&f.sha).then(|| f.sha.eq_ignore_ascii_case(got)); let b = sums.map(|s| s.lines().any(|l| { let mut w = l.split_whitespace(); w.next().is_some_and(|h| h.eq_ignore_ascii_case(got)) && w.next().is_some_and(|n| n.trim_start_matches('*') == name) })); (a.is_some() || b.is_some()) && a != Some(false) && b != Some(false) }
+#[cfg(test)] mod t { use super::*; use serde_json::json;
+    fn rel(tag: &str, files: &[&str]) -> Value { json!({"tag_name": tag, "name": "Release", "draft": false, "prerelease": false, "body": "- New\r\n", "assets": files.iter().map(|f| json!({"name": f, "state": "uploaded", "digest": format!("sha256:{}", "ab".repeat(32)), "browser_download_url": format!("https://github.com/x/y/{f}")})).collect::<Vec<_>>()}) }
+    #[test] fn finds_the_newest() { let l = json!([rel("v0.6.0", &["LiquidShell-Setup-0.6.0.exe", "SHA256SUMS.txt"]), rel("v0.10.0", &["LiquidShell.exe", "LiquidShell-Setup-0.10.0.exe"]), rel("v0.9.0", &["LiquidShell-Setup-0.9.0.exe"])]); let f = pick(&l, "0.6.0").unwrap().unwrap(); assert_eq!(f.version, "0.10.0"); assert!(f.url.ends_with("Setup-0.10.0.exe")); assert_eq!(pick(&l, "0.10.0"), Ok(None)); assert_eq!(pick(&l, "1.0.0"), Ok(None)); }
+    #[test] fn forgives_a_wrong_tag() { let l = json!([rel("LiquidShell", &["release.yml"])]); assert!(pick(&l, "0.6.0").is_err()); let l = json!([rel("LiquidShell", &["release.yml", "LiquidShell-Setup-0.7.0.exe"])]); assert_eq!(pick(&l, "0.6.0").unwrap().unwrap().version, "0.7.0"); }
+    #[test] fn skips_drafts_and_unchecked_files() { let mut a = rel("v0.8.0", &["LiquidShell-Setup-0.8.0.exe"]); a["draft"] = json!(true); let mut b = rel("v0.7.0", &["LiquidShell-Setup-0.7.0.exe"]); b["assets"][0]["digest"] = Value::Null; assert!(pick(&json!([a, b]), "0.6.0").is_err()); assert!(pick(&json!([]), "0.6.0").is_err() && pick(&json!({"message": "x"}), "0.6.0").is_err()); }
+    #[test] fn versions() { assert_eq!(version_in("v1.2.3"), Some([1, 2, 3])); assert_eq!(version_in("LiquidShell-Setup-0.7.0.exe"), Some([0, 7, 0])); assert_eq!(version_in("LiquidShell"), None); assert_eq!(version_in("1.2"), None); }
+    #[test] fn damage_is_noticed() { let h = "ab".repeat(32); let o = "cd".repeat(32); let f = Found { sha: h.clone(), ..Default::default() }; let e = Found::default(); let s = |h: &str| format!("{h}  a.exe\n"); assert!(matches(&f, None, "a.exe", &h) && matches(&f, Some(&s(&h)), "a.exe", &h) && matches(&e, Some(&s(&h)), "a.exe", &h)); assert!(!matches(&f, None, "a.exe", &o) && !matches(&f, Some(&s(&o)), "a.exe", &h) && !matches(&e, None, "a.exe", &h) && !matches(&e, Some(&s(&h)), "b.exe", &h)); }
+}

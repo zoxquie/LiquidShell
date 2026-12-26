@@ -45,3 +45,6 @@ The emulator does not pass the pointer to the island where another program's win
 Checked in the emulator, not on a real PC yet: setups and their Undo (compared setting by setting); keyboard map assigning a key; zones by shortcut and by dropping a window; a layout remembered and brought back; to-do card; mixing styles. 95 core tests pass.
 
 The emulator doesn't announce when a window drag starts, so for the zone test that announcement was sent by a small helper program. On Windows it comes from the system. Not tried: layouts with real programs, Store apps or several screens; starting missing programs; matching a real wallpaper.
+
+## 0.7.0 updates
+Tested in the emulator with a test build that reads a pretend GitHub from a folder: found, downloaded, installed by the button and at the next start, settings kept; a damaged download thrown away; a release with a wrong tag still found by its file name; a portable copy left alone. The download from the real GitHub hasn't been tested, because no release holds an installer yet. 100 core tests pass.

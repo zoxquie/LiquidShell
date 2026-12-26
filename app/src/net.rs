@@ -25,18 +25,39 @@ pub fn raw(host: &str, method: &str, path: &str, bearer: Option<&str>, form: Opt
     }
 }
 
-#[derive(Clone, Default, Debug)] pub struct Update { pub busy: bool, pub note: String, pub version: String, /// What the release says is new
-    pub news: String, asset: String, sums: String, pub file: Option<std::path::PathBuf> }
-pub fn newer(a: &str, b: &str) -> bool { let f = |s: &str| -> Vec<u32> { s.trim_start_matches('v').split(['.', '-']).map(|x| x.parse().unwrap_or(0)).collect() }; f(a) > f(b) }
+/// Updates work like this: look 10 seconds after start and every six hours, download the installer quietly, check it, then offer
+/// "Restart to update". Without a click it goes in the next time the app starts.
+#[derive(Clone, Default, Debug)] pub struct Update { pub busy: bool, pub failed: bool, pub note: String, pub version: String, /// What the release says is new
+    pub news: String, pub file: Option<std::path::PathBuf>, found: Option<Found> }
+impl Update { pub fn ready(&self) -> bool { self.file.is_some() } }
+use ls_core::{brand, update::{self, Found}};
+pub fn newer(a: &str, b: &str) -> bool { update::version_in(a) > update::version_in(b) }
 fn split(u: &str) -> Res<(String, String)> { let r = u.strip_prefix("https://").ok_or("The update address isn't secure.")?; let (h, p) = r.split_once('/').ok_or("The update address is incomplete.")?; if h != "github.com" && h != "api.github.com" && !h.ends_with(".githubusercontent.com") { return Err("The update isn't hosted on GitHub.".into()); } Ok((h.into(), format!("/{p}"))) }
-/// Looks at the newest GitHub release. Nothing is downloaded or installed without a click.
-pub fn check(d: Arc<Mutex<Update>>, n: crate::widgets::Notify) {
-    let repo = ls_core::brand::UPDATES; if repo.is_empty() { return; } if let Ok(mut u) = d.lock() { if u.busy { return; } u.busy = true; }
-    std::thread::spawn(move || { let r = (|| -> Res<Update> { let v = https("api.github.com", "GET", &format!("/repos/{repo}/releases/latest"), None, None)?; let t = v["tag_name"].as_str().unwrap_or("").to_string(); if !newer(&t, ls_core::brand::VERSION) { return Ok(Update { note: "You have the latest version.".into(), ..Default::default() }); } let f = |e: &str| v["assets"].as_array().and_then(|a| a.iter().find(|x| x["name"].as_str().is_some_and(|n| n.ends_with(e)))).and_then(|x| x["browser_download_url"].as_str()).unwrap_or("").to_string(); let (a, s) = (f(".exe"), f("SHA256SUMS.txt")); if a.is_empty() || s.is_empty() { return Err("The newest release has no installer to download.".into()); } Ok(Update { note: format!("Version {} is available.", t.trim_start_matches('v')), version: t, news: v["body"].as_str().unwrap_or("").chars().filter(|c| *c != '\r').take(400).collect(), asset: a, sums: s, ..Default::default() }) })(); if let Ok(mut u) = d.lock() { *u = r.unwrap_or_else(|e| Update { note: e, ..Default::default() }); } n.send(crate::widgets::D_UPDATE); });
+/// Only a copy put there by the installer can be replaced by it. Portable copies get a link instead.
+pub fn installed() -> bool { std::env::current_exe().ok().and_then(|e| Some(e.parent()?.join("Uninstall.exe").exists())).unwrap_or(false) }
+fn spot(n: &str) -> std::path::PathBuf { local_dir().join("cache").join(n) }
+fn hex(b: &[u8]) -> String { crate::secret::sha256(b).iter().map(|x| format!("{x:02x}")).collect() }
+#[cfg(not(feature = "fake-updates"))] fn get(u: &str, max: usize) -> Res<Vec<u8>> { let (h, p) = split(u)?; let (c, b) = raw(&h, "GET", &p, None, None, max)?; match c { 200 => Ok(b), 404 => Err("No version has been published yet.".into()), 403 | 429 => Err("GitHub is limiting requests. It will try again later.".into()), _ => Err(format!("GitHub answered {c}. It will try again later.")) } }
+/// Test builds read a pretend GitHub from a folder. Never part of a normal build.
+#[cfg(feature = "fake-updates")] fn get(u: &str, _: usize) -> Res<Vec<u8>> { split(u)?; std::fs::read(std::path::Path::new("C:\\fakehub").join(if u.contains("/releases?") { "releases.json" } else { u.rsplit('/').next().unwrap_or("") })).map_err(|_| "Couldn't reach the internet (fake).".into()) }
+fn find() -> Res<Option<Found>> { let b = get(&format!("https://api.github.com/repos/{}/releases?per_page=20", brand::UPDATES), 8 << 20)?; update::pick(&serde_json::from_slice(&b).unwrap_or(Value::Null), brand::VERSION) }
+fn fetch(f: &Found) -> Res<std::path::PathBuf> {
+    let sums = if f.sums.is_empty() { None } else { Some(String::from_utf8_lossy(&get(&f.sums, 1 << 16)?).to_string()) }; let b = get(&f.url, 64 << 20)?; let h = hex(&b); if !update::matches(f, sums.as_deref(), f.url.rsplit('/').next().unwrap_or(""), &h) { return Err("The download was damaged, so it was thrown away.".into()); }
+    let p = spot("update.exe"); ls_core::store::write_atomic(&p, &b).map_err(|e| format!("The update couldn't be saved: {e}"))?; ls_core::store::write_atomic(&spot("update.json"), serde_json::json!({"version": f.version, "sha256": h}).to_string().as_bytes()).map_err(|e| format!("The update couldn't be saved: {e}"))?; Ok(p)
 }
-/// Downloads the installer and checks it against the published checksum before it may run.
-pub fn download(d: Arc<Mutex<Update>>, n: crate::widgets::Notify) {
-    let Some(u) = d.lock().ok().and_then(|mut u| { if u.busy || u.asset.is_empty() { return None; } u.busy = true; Some(u.clone()) }) else { return };
-    std::thread::spawn(move || { let r = (|| -> Res<std::path::PathBuf> { let get = |u: &str, m: usize| -> Res<Vec<u8>> { let (h, p) = split(u)?; let (c, b) = raw(&h, "GET", &p, None, None, m)?; if c == 200 { Ok(b) } else { Err(format!("The download failed ({c}).")) } }; let sums = String::from_utf8_lossy(&get(&u.sums, 1 << 16)?).to_string(); let b = get(&u.asset, 64 << 20)?; let name = u.asset.rsplit('/').next().unwrap_or(""); let hex: String = crate::secret::sha256(&b).iter().map(|x| format!("{x:02x}")).collect(); if !sums.lines().any(|l| l.contains(name) && l.to_lowercase().starts_with(&hex)) { return Err("The download didn't match its checksum, so it was thrown away.".into()); } let p = local_dir().join("cache").join("update.exe"); ls_core::store::write_atomic(&p, &b).map_err(|e| e.to_string())?; Ok(p) })(); if let Ok(mut u) = d.lock() { u.busy = false; match r { Ok(p) => { u.file = Some(p); u.note = "Ready to install.".into(); } Err(e) => u.note = e } } n.send(crate::widgets::D_UPDATE); });
+/// Looks for a newer version, and with `get_it` downloads it as well.
+pub fn check(d: Arc<Mutex<Update>>, n: crate::widgets::Notify, get_it: bool) {
+    if brand::UPDATES.is_empty() { return; } if let Ok(mut u) = d.lock() { if u.busy || u.ready() { return; } u.busy = true; u.failed = false; u.note = "Checking for updates…".into(); }
+    std::thread::spawn(move || {
+        let r = find(); let mut u = Update::default(); match r { Err(e) => { u.note = e; u.failed = true; } Ok(None) => u.note = format!("You have the latest version ({}).", brand::VERSION), Ok(Some(f)) => { u.version = f.version.clone(); u.news = f.news.clone(); u.note = format!("Version {} is available.", f.version);
+            if get_it && installed() { if let Ok(mut x) = d.lock() { *x = Update { busy: true, note: format!("Downloading version {}…", f.version), ..u.clone() }; } n.send(crate::widgets::D_UPDATE); match fetch(&f) { Ok(p) => { u.file = Some(p); u.note = format!("Version {} is ready. Restart {} to use it.", f.version, brand::NAME); } Err(e) => { u.note = e; u.failed = true; } } } u.found = Some(f); } }
+        log(&format!("updates: {}", u.note)); if let Ok(mut x) = d.lock() { *x = u; } n.send(crate::widgets::D_UPDATE);
+    });
 }
-#[cfg(test)] mod t { use super::*; #[test] fn versions() { assert!(newer("v0.2.0", "0.1.9") && !newer("0.1.0", "0.1.0") && newer("0.10.0", "0.9.0")); assert!(split("https://github.com/a/b").is_ok() && split("https://evil.com/a").is_err() && split("http://github.com/a").is_err()); } }
+/// Starts the installer quietly. It closes this copy, puts Windows back, swaps the program and opens it again.
+pub fn install(p: &std::path::Path) { let _ = std::fs::remove_file(spot("update.json")); log("installing an update"); crate::app::open_path(&p.display().to_string(), "/S /RUN"); }
+/// At start: puts in an update that was downloaded earlier. The note about it is removed first, so a failing one is never tried twice.
+pub fn install_waiting() -> bool {
+    let (j, p) = (spot("update.json"), spot("update.exe")); let Ok(s) = std::fs::read(&j) else { let _ = std::fs::remove_file(&p); return false }; let _ = std::fs::remove_file(&j); let v: Value = serde_json::from_slice(&s).unwrap_or(Value::Null); let ok = installed() && newer(v["version"].as_str().unwrap_or(""), brand::VERSION) && std::fs::read(&p).is_ok_and(|b| v["sha256"].as_str() == Some(&hex(&b))); if ok { install(&p); } else { let _ = std::fs::remove_file(&p); } ok
+}
+#[cfg(test)] mod t { use super::*; #[test] fn versions() { assert!(newer("v0.2.0", "0.1.9") && !newer("0.1.0", "0.1.0") && newer("0.10.0", "0.9.0") && !newer("LiquidShell", "0.1.0")); assert!(split("https://github.com/a/b").is_ok() && split("https://evil.com/a").is_err() && split("http://github.com/a").is_err()); } }

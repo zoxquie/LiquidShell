@@ -33,7 +33,7 @@ Reference: WinGlass 1.0.30 (change log read again on 24 December 2026; first che
 | Automations | 16 triggers, 14 actions, one of which runs any of the 118 commands | Built |
 | Preset styles | 22, a random style maker, codes to share a style, plus unlimited own profiles | 3 confirmed, rest built |
 | 10 languages | Menus, buttons and widgets translated; long explanations stay in English. Translations were not checked by native speakers | Built |
-| Automatic updates | Checks a GitHub repository, installs on click, verifies the file's checksum | Built; set to zoxquie/LiquidShell, which has no release yet |
+| Automatic updates | Checks GitHub, downloads and verifies in the background, “Restart to update” | Built and tested with a pretend GitHub; the real repository has no installer release yet |
 | Multiple monitors | Per-monitor on/off and shape | Confirmed at 100% scale |
 
 ## Known differences

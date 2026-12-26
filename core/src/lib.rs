@@ -16,6 +16,7 @@ pub mod keys;
 pub mod layouts;
 pub mod setups;
 pub mod todo;
+pub mod update;
 pub mod lang;
 pub mod material;
 pub mod notes;

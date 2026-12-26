@@ -1,6 +1,2 @@
-- Setups: a whole look in one click, with Undo
-- Keyboard map: see every shortcut and click a key to set one
-- Window layouts and your own snap zones
-- To-do widget that understands “rent fri”
-- Mix two styles, or match your wallpaper
-- Draws less when nothing changes
+- Updates by itself: downloads new versions quietly, then shows “Restart to update”
+- Setups, keyboard map, window layouts, snap zones and a to-do widget

@@ -17,6 +17,8 @@ fn main() {
         let name = wide(&format!("Local\\{}.Instance", brand::ID)); let _lock = CreateMutexW(None, true, PCWSTR(name.as_ptr()));
         if GetLastError() == ERROR_ALREADY_EXISTS { tell(cmd); return; }
         if cmd == CMD_EXIT { return; } if cmd == CMD_RESTORE { restore_only(); return; }
+        // An update downloaded last time goes in now; its installer opens the new version.
+        if !has("--selftest") && net::install_waiting() { return; }
         let mut r = shell::recovery(); if r.running { r.bad_starts += 1; } r.running = true; shell::save_recovery(&r); let shift = GetAsyncKeyState(VK_SHIFT.0 as i32) < 0; let safe = has("--safe") || shift || r.bad_starts >= 2;
         log(&format!("{} {} starting on build {}{}", brand::NAME, brand::VERSION, shell::build_number().0, if safe { " in safe mode" } else { "" })); let path = local_dir().join("config.json");
         // Only an explicit launch opens the window; after setup a plain start goes straight to the tray.

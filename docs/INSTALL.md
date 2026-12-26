@@ -23,3 +23,6 @@ Try these in order:
 5. In Task Manager, restart Windows Explorer. That discards any styling still in memory.
 
 If the app crashes, the module inside Explorer notices and puts Windows back by itself. That can't be promised for every kind of system failure; step 5 or signing out always clears it.
+
+## Updates
+The app looks at GitHub about 10 seconds after it starts and every six hours. A newer version is downloaded in the background and checked against its SHA-256. Then **Restart to update** shows in Settings and in the tray menu. If you don't click it, the update goes in the next time the app starts. It takes a few seconds and keeps your settings. You can switch this off under General, Updates. Portable copies aren't replaced; they show a link to the download page.

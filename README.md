@@ -7,7 +7,7 @@ Liquid glass for your Windows 11 desktop: the taskbar, Start menu, widgets, a do
 - Needs 64-bit Windows 11.
 - The installer isn't signed yet, so Windows may warn you. Choose **More info**, then **Run anyway**.
 - Nothing on your desktop changes until you turn it on inside the app. **Restore Windows appearance** in the tray menu undoes it.
-- Updates: the app looks here at start and twice a day, and asks before it installs anything. You can turn that off under Settings, General.
+- Updates: the app looks here after start and every six hours, downloads a new version quietly and offers “Restart to update”. You can turn that off under Settings, General.
 
 Each release includes `SHA256SUMS.txt`. The app checks every update against it before installing.
 
@@ -54,7 +54,7 @@ Edit `brand.toml` and rebuild. The app, installer, window titles, data folder an
 Works like Batware: `.github/workflows/release.yml` publishes a release whenever `main` has a version that hasn't been released yet. Pushes that don't change the version publish nothing.
 
 1. Raise `version` in `brand.toml` and `Cargo.toml`, and write what's new in `NOTES.md`. The app shows those notes before updating.
-2. Push to `main`. GitHub runs the tests, builds the installer and publishes release `vX.Y.Z` with the installer and `SHA256SUMS.txt`. The app needs both.
+2. Push to `main`. GitHub runs the tests, builds the installer and publishes release `vX.Y.Z` with the installer and `SHA256SUMS.txt`.
 
 The app looks in the repository named by `updates` in `brand.toml`.
 
